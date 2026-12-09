@@ -112,6 +112,9 @@
             await mediator.Send(request);
         }
 
+        /// <summary>Chuỗi kết nối DB test: mở kết nối riêng (khác kết nối dùng chung của app) để mô phỏng request đồng thời</summary>
+        public static string GetConnectionString() => _database.GetConnectionString();
+
         public static Guid? GetUserId()
         {
             return _userId;

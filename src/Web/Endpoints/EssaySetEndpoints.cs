@@ -25,6 +25,11 @@ public class EssaySetEndpoints : EndpointGroupBase
         group.MapPut(ReorderEssayQuestions, "{essaySetId}/Questions/Order");
         group.MapPut(UpdateEssayQuestion, "{essaySetId}/Questions/{questionId}");
         group.MapDelete(DeleteEssayQuestion, "{essaySetId}/Questions/{questionId}");
+
+        group.MapGet(GetEssayAnswers, "{essaySetId}/Questions/{questionId}/Answers");
+        group.MapPost(CreateMyEssayAnswer, "{essaySetId}/Questions/{questionId}/Answers/Mine");
+        group.MapPut(UpdateMyEssayAnswer, "{essaySetId}/Questions/{questionId}/Answers/Mine");
+        group.MapDelete(DeleteMyEssayAnswer, "{essaySetId}/Questions/{questionId}/Answers/Mine");
     }
 
     public async Task<Ok<ApiResponse<PaginatedList<EssaySetListItemDto>>>> SearchPublicEssaySets(ISender sender,
@@ -102,6 +107,41 @@ public class EssaySetEndpoints : EndpointGroupBase
     {
         command.EssaySetId = essaySetId;
         Unit result = await sender.Send(command);
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<EssayAnswerPageDto>>> GetEssayAnswers([FromRoute] Guid essaySetId,
+        [FromRoute] Guid questionId, ISender sender, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20)
+    {
+        EssayAnswerPageDto result = await sender.Send(new GetEssayAnswersQuery
+        {
+            EssaySetId = essaySetId, QuestionId = questionId, PageNumber = pageNumber, PageSize = pageSize
+        });
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<Unit>>> CreateMyEssayAnswer([FromRoute] Guid essaySetId, [FromRoute] Guid questionId,
+        [FromBody] CreateMyEssayAnswerCommand command, ISender sender)
+    {
+        command.EssaySetId = essaySetId;
+        command.QuestionId = questionId;
+        Unit result = await sender.Send(command);
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<Unit>>> UpdateMyEssayAnswer([FromRoute] Guid essaySetId, [FromRoute] Guid questionId,
+        [FromBody] UpdateMyEssayAnswerCommand command, ISender sender)
+    {
+        command.EssaySetId = essaySetId;
+        command.QuestionId = questionId;
+        Unit result = await sender.Send(command);
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<Unit>>> DeleteMyEssayAnswer([FromRoute] Guid essaySetId, [FromRoute] Guid questionId,
+        ISender sender)
+    {
+        Unit result = await sender.Send(new DeleteMyEssayAnswerCommand { EssaySetId = essaySetId, QuestionId = questionId });
         return result.ToOk();
     }
 }
