@@ -2,6 +2,7 @@ using CleanArchitectureBase.Application.Common.Exceptions;
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Security;
 using CleanArchitectureBase.Application.QuestionSets.Services;
+using CleanArchitectureBase.Application.QuestionSets;
 using CleanArchitectureBase.Domain.Constants;
 using CleanArchitectureBase.Domain.Entities;
 
@@ -98,6 +99,7 @@ public class UpdateExtensionSettingsCommandHandler : IRequestHandler<UpdateExten
             var set = await _context.QuestionSets.Where(q => q.Id == targetId && !q.IsDeleted).FirstOrDefaultAsync(cancellationToken);
             if (set == null) throw new ErrorCodeException(ErrorCodes.QUESTION_SET_NOT_FOUND);
             if (!await _questionSetService.CanUserEditQuestionSet(userId, set.Id)) throw new ErrorCodeException(ErrorCodes.COMMON_FORBIDDEN);
+            QuestionSetKindGuard.EnsureQuiz(set);
             targetName = set.Name;
         }
 

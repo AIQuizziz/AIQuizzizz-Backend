@@ -2,6 +2,7 @@
 using CleanArchitectureBase.Application.Classes.Service;
 using CleanArchitectureBase.Application.Common.Exceptions;
 using CleanArchitectureBase.Application.Common.Interfaces;
+using CleanArchitectureBase.Application.QuestionSets;
 using CleanArchitectureBase.Application.QuestionSets.Dtos;
 using CleanArchitectureBase.Application.QuestionSets.Services;
 using CleanArchitectureBase.Domain.Constants;
@@ -59,7 +60,11 @@ public class TestService : ITestService
         foreach (var questionSet in sources.Select(q => q.QuestionSet!).DistinctBy(qs => qs.Id))
         {
             if (await _questionSetService.CanUserViewQuestionSet(_user.UserId, questionSet))
+            {
+                // Câu của bộ tự luận không đưa vào bài test trắc nghiệm được
+                QuestionSetKindGuard.EnsureQuiz(questionSet);
                 viewableSets.Add(questionSet.Id);
+            }
         }
 
         var allowed = sources

@@ -164,7 +164,7 @@ public class QuestionSetService : IQuestionSetService
         const int m = 5;
         double globalAverage = 0;
 
-        var rated = _context.QuestionSets.Where(q => q.RatingCount > 0);
+        var rated = _context.QuestionSets.Where(q => q.RatingCount > 0 && q.Kind == QuestionSetKind.Quiz);
         if (await rated.AnyAsync(cancellationToken))
         {
             globalAverage = await rated.AverageAsync(q => q.RatingAverage, cancellationToken);
@@ -174,7 +174,7 @@ public class QuestionSetService : IQuestionSetService
             .Include(x => x.CreatedByUser)
             .Include(x => x.QuestionSetTags)
             .ThenInclude(t => t.Tag)
-            .Where(x => x.VisibilityMode == QuestionSetVisibilityMode.Public);
+            .Where(x => x.VisibilityMode == QuestionSetVisibilityMode.Public && x.Kind == QuestionSetKind.Quiz);
 
         if (tagIds is { Count: > 0 })
         {
@@ -244,7 +244,7 @@ public class QuestionSetService : IQuestionSetService
             .Include(q => q.CreatedByUser)
             .Include(q => q.QuestionSetUsers)
             .Include(q => q.AccessHistories)
-            .Where(q => q.QuestionSetUsers.Any(qsu => qsu.UserId == userId));
+            .Where(q => q.Kind == QuestionSetKind.Quiz && q.QuestionSetUsers.Any(qsu => qsu.UserId == userId));
 
         if (isFilterCreatedByMe)
         {

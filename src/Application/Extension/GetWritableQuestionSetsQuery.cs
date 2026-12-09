@@ -38,7 +38,8 @@ public class GetWritableQuestionSetsQueryHandler : IRequestHandler<GetWritableQu
         var query = _context.QuestionSetUsers
             .Where(x => x.UserId == userId
                         && (x.ShareMode == QuestionSetUserShareMode.Owner || x.ShareMode == QuestionSetUserShareMode.Editable)
-                        && !x.QuestionSet!.IsDeleted)
+                        && !x.QuestionSet!.IsDeleted
+                        && x.QuestionSet.Kind == QuestionSetKind.Quiz)
             .Select(x => x.QuestionSet!);
 
         var search = request.Search?.Trim();

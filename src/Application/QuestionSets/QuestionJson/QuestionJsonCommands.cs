@@ -44,6 +44,8 @@ public class ExportQuestionSetJsonQueryHandler : IRequestHandler<ExportQuestionS
         if (!await _questionSetService.CanUserEditQuestionSet(userId, questionSet.Id))
             throw new ErrorCodeException(ErrorCodes.COMMON_FORBIDDEN, "Bạn không có quyền xuất bộ câu hỏi này");
 
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
+
         var isOwner = await _context.QuestionSetUsers.AnyAsync(u =>
             u.QuestionSetId == questionSet.Id && u.UserId == userId && u.ShareMode == QuestionSetUserShareMode.Owner, cancellationToken);
         if (!isOwner && !await _planService.CanCopyOrImportQuestionSet(userId))

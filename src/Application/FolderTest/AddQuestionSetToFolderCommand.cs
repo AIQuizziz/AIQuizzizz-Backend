@@ -3,6 +3,7 @@ using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Security;
 using CleanArchitectureBase.Application.FolderTest.Service;
 using CleanArchitectureBase.Application.QuestionSets.Services;
+using CleanArchitectureBase.Application.QuestionSets;
 using CleanArchitectureBase.Domain.Constants;
 using CleanArchitectureBase.Domain.Entities;
 
@@ -65,6 +66,8 @@ public class AddQuestionSetToFolderCommandHandler : IRequestHandler<AddQuestionS
         // Thêm bộ vào thư mục = chia sẻ lại cho thành viên thư mục -> chỉ Owner/Editable của bộ câu hỏi
         if (!await _questionSetService.CanUserEditQuestionSet(_user.UserId!.Value, questionSet.Id))
             throw new ErrorCodeException(ErrorCodes.USER_NOT_ACCESS_TO_QUESTION_SET, "User không có quyền dùng bộ câu hỏi này");
+
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
 
         var exists = await _context.FolderQuestionSets
             .AnyAsync(x => x.FolderId == rq.FolderId && x.QuestionSetId == rq.QuestionSetId, cancellationToken);

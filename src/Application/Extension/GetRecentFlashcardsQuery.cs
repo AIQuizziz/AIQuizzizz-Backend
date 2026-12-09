@@ -62,6 +62,7 @@ public class GetRecentFlashcardsQueryHandler : IRequestHandler<GetRecentFlashcar
                 where q.Type == QuestionType.LanguageFlashcard
                       && !q.IsDeleted
                       && !qs.IsDeleted
+                      && qs.Kind == QuestionSetKind.Quiz
                       && q.CreatedBy == userId
                       && access.UserId == userId
                       && (access.ShareMode == QuestionSetUserShareMode.Owner || access.ShareMode == QuestionSetUserShareMode.Editable)

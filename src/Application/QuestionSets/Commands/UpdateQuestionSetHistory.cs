@@ -60,6 +60,9 @@ public class UpdateQuestionSetHistoryCommandHandler : IRequestHandler<UpdateQues
         if (!await _questionSetService.CanUserViewQuestionSet(userId, request.QuestionSetId))
             throw new ErrorCodeException(ErrorCodes.COMMON_FORBIDDEN);
 
+        // Bộ tự luận không có lịch sử học kiểu trắc nghiệm
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
+
         // Lấy các history hiện có của user cho các câu hỏi này
         var existingHistories = await _context.UserQuestionSetHistories
             .Where(h => h.UserId == userId &&

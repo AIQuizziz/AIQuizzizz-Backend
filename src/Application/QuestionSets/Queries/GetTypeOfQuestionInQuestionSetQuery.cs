@@ -61,6 +61,8 @@ public class GetTypeOfQuestionInQuestionSetQueryHandler : IRequestHandler<GetTyp
         var canView = await _questionSetService.CanUserViewQuestionSet(_user.UserId, questionSet);
         if (!canView)
             throw new ErrorCodeException(ErrorCodes.USER_NOT_ACCESS_TO_QUESTION_SET);
+
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
         
         var questionTypes = await _context.Questions
             .Where(x => x.QuestionSetId.Equals(rq.QuestionSetId) && !x.IsDeleted)

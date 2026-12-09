@@ -64,6 +64,7 @@ public class SearchRecentQuestionSetQueryHandler : IRequestHandler<SearchRecentQ
                     qs,
                     g.LastAccess
                 })
+            .Where(x => x.qs.Kind == QuestionSetKind.Quiz)
             .Where(x =>
                 x.qs.VisibilityMode == QuestionSetVisibilityMode.Public ||
                     // (x.qs.VisibilityMode == QuestionSetVisibilityMode.Private &&
