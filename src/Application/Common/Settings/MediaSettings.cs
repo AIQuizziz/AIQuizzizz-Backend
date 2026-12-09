@@ -25,6 +25,9 @@ public class MediaSettings
     /// <summary>Làm tròn thời điểm ký theo cửa sổ (phút) để URL ổn định -> cache được</summary>
     public int PresignWindowMinutes { get; set; } = 5;
 
+    /// <summary>Bật để chạy job chuyển ảnh JPEG cũ sang WebP một lần lúc khởi động (Media__ConvertLegacyJpegOnStartup)</summary>
+    public bool ConvertLegacyJpegOnStartup { get; set; }
+
     public int MaxImageSizeMb { get; set; } = 15;
     public int MaxVideoSizeMb { get; set; } = 200;
     public int MaxVideoSeconds { get; set; } = 600;

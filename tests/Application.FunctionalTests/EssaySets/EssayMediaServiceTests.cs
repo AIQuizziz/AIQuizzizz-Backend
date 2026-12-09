@@ -94,5 +94,6 @@ public class EssayMediaServiceTests : BaseTestFixture
         await RunWithServiceAsync(async s => map = await s.BuildUrlMapAsync(new[] { content, null }, CancellationToken.None));
 
         map.Keys.Should().Equal(ok);
+        map[ok].Should().Contain($"img/{ok}.webp");
     }
 }

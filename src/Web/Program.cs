@@ -119,6 +119,13 @@ app.MapEndpoints();
     recurringJobs.AddOrUpdate<IModerationService>("violation-daily-review", s => s.DailyReviewAsync(), moderation.DailyReviewCron);
 }
 
+// Chuyển ảnh JPEG cũ sang WebP một lần (bật bằng Media__ConvertLegacyJpegOnStartup=true, tắt lại sau khi xong)
+if (app.Services.GetRequiredService<IOptions<MediaSettings>>().Value.ConvertLegacyJpegOnStartup)
+{
+    app.Services.GetRequiredService<IBackgroundJobClient>()
+        .Enqueue<ILegacyImageConverter>(c => c.ConvertAllAsync(CancellationToken.None));
+}
+
 app.Run();
 
 

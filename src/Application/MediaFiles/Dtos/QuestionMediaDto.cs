@@ -45,7 +45,7 @@ public static class MediaKeys
     public static TimeSpan VideoTtl { get; set; } = TimeSpan.FromMinutes(120);
 
     public static string MainKey(Guid id, MediaType type) =>
-        type == MediaType.Image ? $"img/{id}.jpg" : $"vid/{id}.mp4";
+        type == MediaType.Image ? $"img/{id}.webp" : $"vid/{id}.mp4";
 
     public static string VideoThumbnailKey(Guid id) => $"vid/{id}.jpg";
 

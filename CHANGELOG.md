@@ -4,6 +4,17 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — Bộ câu hỏi tự luận (Essay)
+- **Dữ liệu** (migration `EssayQuestionSet`): `QuestionSet.Kind` (`Quiz` mặc định / `Essay`), `QuestionType.Essay`, `UserQuestionSetHistory.AnswerText` / `AnswerFormat` / `AnswerEditedAt`; `Questions.QuestionText` nới lên 20000 ký tự (validator trắc nghiệm vẫn 5000). Câu `Essay` lưu `DataJson = "{}"`, `Score = 0`.
+- **API `/api/EssaySet`**: `GET Public`, `GET Mine`, `POST`, `PUT|DELETE {id}`, `GET {id}` (chi tiết + câu hỏi); câu hỏi `POST {id}/Questions`, `PUT|DELETE {id}/Questions/{qid}`, `PUT {id}/Questions/Order`; câu trả lời `GET {id}/Questions/{qid}/Answers` (khách xem được bộ công khai, 20/trang, bài của mình tách riêng `mine`), `POST|PUT|DELETE .../Answers/Mine`. Chia sẻ dùng lại `QuestionSet/{id}/Sharing`.
+- Mỗi tài khoản một câu trả lời / câu (khoá `(UserId, QuestionId)`; trả lời trùng hoặc gửi đồng thời -> `ESSAY_ALREADY_ANSWERED`); sửa ghi `AnswerEditedAt`, xoá thì trả lời lại được. Câu trả lời **ẩn danh**: chỉ có `key` (HMAC, không suy ra người viết), nội dung, định dạng, ngày, `isMine`.
+- **Ảnh trong nội dung** `media:<guid>` (Markdown `![](media:..)`, Html `<img src="media:..">`): lưu thì kiểm tra ảnh là của người lưu hoặc đã có trong nội dung trước; đọc thì trả kèm `media` (guid -> presigned URL), ảnh đã xoá / vi phạm bị bỏ khỏi map. Ảnh vi phạm chỉ bị gỡ khỏi câu hỏi / câu trả lời tự luận (không xoá câu, không tính "đã sửa").
+- Bộ `Essay` bị lọc khỏi tìm kiếm, gần đây, lớp, thư mục, Extension và bị từ chối ở học, lịch sử học, làm lại, đề thi, đánh giá, sao chép, xuất JSON (`QUESTION_SET_KIND_NOT_SUPPORTED`).
+- Mã lỗi mới: `QUESTION_SET_KIND_NOT_SUPPORTED`, `ESSAY_ALREADY_ANSWERED`, `ESSAY_ANSWER_NOT_FOUND`, `ESSAY_QUESTION_NOT_FOUND`, `ESSAY_MEDIA_NOT_ALLOWED`.
+
+### Changed — Ảnh lưu WebP
+- `MediaKeys.MainKey` ảnh = `img/{id}.webp` (media-ai lưu WebP, giữ nền trong suốt). Ảnh JPEG cũ: bật `Media__ConvertLegacyJpegOnStartup=true` để job Hangfire `ILegacyImageConverter` gọi `POST media/convert-webp` của media-ai cho từng ảnh rồi cập nhật `Media` (chạy lại được, bỏ qua ảnh đã xoá); xong thì tắt cờ và gọi **`POST /api/Media/CleanupLegacyJpeg`** (Administrator) để xoá file `.jpg` (từ chối nếu còn ảnh chưa chuyển).
+
 ### Added — Xuất / nhập câu hỏi dạng JSON
 - **Định dạng công khai** `aiquizzizz/questions` v1 (`QuestionJsonFormat`): `questionSet` {`name`, `description`, `tags`} + `questions` [{`type`, `content`, `textFormat`, `points`, `explanation`, `options` [{`text`, `correct`}] | `pairs` [{`left`, `right`}] | `items` (theo thứ tự đúng) | `answer` | `flashcard`}]. Không có id / thứ tự xáo trộn như `DataJson` nội bộ; giữ nguyên tiếng Việt khi ghi (không `\uXXXX`).
 - **`GET /api/QuestionSet/{id}/ExportJson`**: cần quyền sửa bộ; người không phải chủ bộ còn cần gói cho phép sao chép bộ câu hỏi (`PLAN_REQUIRE_PLAN`), vì xuất rồi nhập lại tương đương sao chép. Câu đã xoá bị bỏ qua; ảnh / video không được xuất.

@@ -202,6 +202,7 @@ public static class DependencyInjection
         services.AddSingleton<MediaPublicOrigins>();
         services.AddHttpClient<IMediaAiClient, MediaAiClient>(client => client.Timeout = TimeSpan.FromMinutes(10));
         services.AddScoped<IModerationScheduler, HangfireModerationScheduler>();
+        services.AddScoped<CleanArchitectureBase.Application.MediaFiles.Services.ILegacyImageConverter, CleanArchitectureBase.Application.MediaFiles.Services.LegacyImageConverter>();
 
         // Thẻ ghi nhớ từ extension: tra từ điển + dịch (host cố định, có cache)
         // Tra từ + dịch từ: WiktAPI tự host khi có Wiktapi__BaseUrl, không thì Free Dictionary API + MyMemory (dịch vụ ngoài)

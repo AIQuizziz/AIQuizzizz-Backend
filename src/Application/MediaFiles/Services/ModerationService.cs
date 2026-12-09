@@ -1,4 +1,4 @@
-﻿using CleanArchitectureBase.Application.EssaySets.Media;
+using CleanArchitectureBase.Application.EssaySets.Media;
 using System.Text.Json;
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Settings;
