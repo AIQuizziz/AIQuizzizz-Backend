@@ -110,8 +110,9 @@ public class QuestionConfiguration : IEntityTypeConfiguration<Question>
 
         // builder.HasQueryFilter(x => !x.IsDeleted);
 
+        // Câu tự luận dài tới 20000 ký tự (câu trắc nghiệm vẫn giới hạn 5000 ở validator)
         builder.Property(q => q.QuestionText)
-            .HasMaxLength(5000);
+            .HasMaxLength(20000);
 
         builder.Property(q => q.ExplainText)
             .HasMaxLength(5000);
@@ -176,6 +177,14 @@ public class QuestionSetConfiguration : IEntityTypeConfiguration<QuestionSet>
             .HasConversion(
                 v => v.ToString(),
                 v => (QuestionSetVisibilityMode)Enum.Parse(typeof(QuestionSetVisibilityMode), v));
+
+        builder.Property(qs => qs.Kind)
+            .IsRequired()
+            .HasMaxLength(20)
+            .HasDefaultValue(QuestionSetKind.Quiz)
+            .HasConversion(
+                v => v.ToString(),
+                v => (QuestionSetKind)Enum.Parse(typeof(QuestionSetKind), v));
 
         builder.Property(qs => qs.QuestionCount)
             .HasDefaultValue(0);
@@ -346,6 +355,15 @@ public class UserQuestionSetHistoryConfiguration : IEntityTypeConfiguration<User
 
         builder.Property(uqsh => uqsh.IsCorrect)
             .IsRequired();
+
+        builder.Property(uqsh => uqsh.AnswerText)
+            .HasColumnType("text");
+
+        builder.Property(uqsh => uqsh.AnswerFormat)
+            .HasMaxLength(20)
+            .HasConversion(
+                v => v.HasValue ? v.Value.ToString() : null,
+                v => v == null ? null : (TextFormat?)Enum.Parse(typeof(TextFormat), v, true));
 
         builder.HasOne(uqsh => uqsh.User)
             .WithMany(u => u.UserQuestionSetHistories)

@@ -155,6 +155,13 @@ public static class ErrorCodes
     public const string MEDIA_NOT_FOUND = nameof(MEDIA_NOT_FOUND);
     public const string MEDIA_VIOLATED = nameof(MEDIA_VIOLATED);
 
+    //Bộ câu hỏi tự luận
+    public const string QUESTION_SET_KIND_NOT_SUPPORTED = nameof(QUESTION_SET_KIND_NOT_SUPPORTED);
+    public const string ESSAY_ALREADY_ANSWERED = nameof(ESSAY_ALREADY_ANSWERED);
+    public const string ESSAY_ANSWER_NOT_FOUND = nameof(ESSAY_ANSWER_NOT_FOUND);
+    public const string ESSAY_QUESTION_NOT_FOUND = nameof(ESSAY_QUESTION_NOT_FOUND);
+    public const string ESSAY_MEDIA_NOT_ALLOWED = nameof(ESSAY_MEDIA_NOT_ALLOWED);
+
     //Nhập / xuất câu hỏi dạng JSON
     public const string QUESTION_JSON_EMPTY = nameof(QUESTION_JSON_EMPTY);
     public const string QUESTION_JSON_INVALID = nameof(QUESTION_JSON_INVALID);
