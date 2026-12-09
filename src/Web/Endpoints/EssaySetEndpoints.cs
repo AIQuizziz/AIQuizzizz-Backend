@@ -20,6 +20,11 @@ public class EssaySetEndpoints : EndpointGroupBase
         group.MapPut(UpdateEssaySet, "{essaySetId}");
         group.MapDelete(DeleteEssaySet, "{essaySetId}");
         group.MapGet(GetEssaySetDetail, "{essaySetId}");
+
+        group.MapPost(CreateEssayQuestion, "{essaySetId}/Questions");
+        group.MapPut(ReorderEssayQuestions, "{essaySetId}/Questions/Order");
+        group.MapPut(UpdateEssayQuestion, "{essaySetId}/Questions/{questionId}");
+        group.MapDelete(DeleteEssayQuestion, "{essaySetId}/Questions/{questionId}");
     }
 
     public async Task<Ok<ApiResponse<PaginatedList<EssaySetListItemDto>>>> SearchPublicEssaySets(ISender sender,
@@ -65,6 +70,38 @@ public class EssaySetEndpoints : EndpointGroupBase
     public async Task<Ok<ApiResponse<EssaySetDetailDto>>> GetEssaySetDetail([FromRoute] Guid essaySetId, ISender sender)
     {
         EssaySetDetailDto result = await sender.Send(new GetEssaySetDetailQuery { EssaySetId = essaySetId });
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<Guid>>> CreateEssayQuestion([FromRoute] Guid essaySetId,
+        [FromBody] CreateEssayQuestionCommand command, ISender sender)
+    {
+        command.EssaySetId = essaySetId;
+        Guid result = await sender.Send(command);
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<Guid>>> UpdateEssayQuestion([FromRoute] Guid essaySetId, [FromRoute] Guid questionId,
+        [FromBody] UpdateEssayQuestionCommand command, ISender sender)
+    {
+        command.EssaySetId = essaySetId;
+        command.QuestionId = questionId;
+        Guid result = await sender.Send(command);
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<Guid>>> DeleteEssayQuestion([FromRoute] Guid essaySetId, [FromRoute] Guid questionId,
+        ISender sender)
+    {
+        Guid result = await sender.Send(new DeleteEssayQuestionCommand { EssaySetId = essaySetId, QuestionId = questionId });
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<Unit>>> ReorderEssayQuestions([FromRoute] Guid essaySetId,
+        [FromBody] ReorderEssayQuestionsCommand command, ISender sender)
+    {
+        command.EssaySetId = essaySetId;
+        Unit result = await sender.Send(command);
         return result.ToOk();
     }
 }
