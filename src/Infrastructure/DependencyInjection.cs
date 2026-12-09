@@ -182,6 +182,7 @@ public static class DependencyInjection
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IQuestionService, QuestionService>();
         services.AddScoped<IQuestionSetService, QuestionSetService>();
+        services.AddScoped<CleanArchitectureBase.Application.EssaySets.Media.IEssayMediaService, CleanArchitectureBase.Application.EssaySets.Media.EssayMediaService>();
         services.AddScoped<IUserQuestionSetHistoryService, UserQuestionSetHistoryService>();
         services.AddScoped<IPlanService, PlanService>(); // FreeAccess: PlanSettings__FreeAccess=true
         services.AddScoped<IClassService, ClassService>();
