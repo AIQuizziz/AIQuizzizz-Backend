@@ -1,4 +1,5 @@
 using CleanArchitectureBase.Application.Common.Models;
+using CleanArchitectureBase.Application.Reviews.Commands;
 using CleanArchitectureBase.Application.Reviews.Queries;
 using CleanArchitectureBase.Application.Reviews.Settings;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -18,6 +19,7 @@ public class ReviewEndpoints : EndpointGroupBase
         group.MapPost(GetReviewCounts, "Counts");
         group.MapGet(GetReviewDueSummary, "Due");
         group.MapGet(GetReviewSession, "Session");
+        group.MapPost(SubmitReview, "Answer");
     }
 
     public async Task<Ok<ApiResponse<ReviewSettingDto>>> GetReviewSetting(ISender sender)
@@ -48,6 +50,12 @@ public class ReviewEndpoints : EndpointGroupBase
         [FromQuery] string? scope = null, [FromQuery] Guid? id = null)
     {
         ReviewSessionDto result = await sender.Send(new GetReviewSessionQuery { Scope = scope, Id = id });
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<ReviewCardStateDto>>> SubmitReview([FromBody] SubmitReviewCommand command, ISender sender)
+    {
+        ReviewCardStateDto result = await sender.Send(command);
         return result.ToOk();
     }
 }

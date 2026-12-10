@@ -97,8 +97,12 @@ public class ReviewSessionTests : BaseTestFixture
         Folder folder = new Folder { Id = Guid.NewGuid(), Name = "Thư mục" };
         await AddAsync(folder);
         await AddAsync(new FolderUser { UserId = me, FolderId = folder.Id, ShareMode = FolderShareMode.Owner });
-        await AddAsync(new FolderQuestionSet { FolderId = folder.Id, QuestionSetId = second.Id, Created = Now.AddDays(-1) });
-        await AddAsync(new FolderQuestionSet { FolderId = folder.Id, QuestionSetId = first.Id, Created = Now.AddDays(-2) });
+        // Created do interceptor audit gán theo đồng hồ: thêm bộ "first" vào thư mục trước
+        SetUtcNow(Now.AddDays(-2));
+        await AddAsync(new FolderQuestionSet { FolderId = folder.Id, QuestionSetId = first.Id });
+        SetUtcNow(Now.AddDays(-1));
+        await AddAsync(new FolderQuestionSet { FolderId = folder.Id, QuestionSetId = second.Id });
+        SetUtcNow(Now);
 
         ReviewSessionDto session = await SendAsync(new GetReviewSessionQuery { Scope = "Folder", Id = folder.Id });
 
