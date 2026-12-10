@@ -44,8 +44,21 @@ public static class MediaKeys
     public static TimeSpan ImageTtl { get; set; } = TimeSpan.FromMinutes(15);
     public static TimeSpan VideoTtl { get; set; } = TimeSpan.FromMinutes(120);
 
+    // ảnh tải lên trước khi chuyển sang WebP: còn là img/<id>.jpg cho tới khi job chuyển xong (nạp lúc khởi động)
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte> LegacyJpegIds = new();
+
+    public static void MarkLegacyJpeg(IEnumerable<Guid> ids)
+    {
+        foreach (Guid id in ids)
+            LegacyJpegIds[id] = 0;
+    }
+
+    public static void UnmarkLegacyJpeg(Guid id) => LegacyJpegIds.TryRemove(id, out _);
+
     public static string MainKey(Guid id, MediaType type) =>
-        type == MediaType.Image ? $"img/{id}.webp" : $"vid/{id}.mp4";
+        type == MediaType.Image
+            ? LegacyJpegIds.ContainsKey(id) ? $"img/{id}.jpg" : $"img/{id}.webp"
+            : $"vid/{id}.mp4";
 
     public static string VideoThumbnailKey(Guid id) => $"vid/{id}.jpg";
 

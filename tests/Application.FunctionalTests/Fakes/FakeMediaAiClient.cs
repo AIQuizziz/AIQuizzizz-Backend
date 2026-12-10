@@ -28,8 +28,13 @@ public class FakeMediaAiClient : IMediaAiClient
         });
     }
 
+    /// <summary>Lỗi giả cho ConvertToWebpAsync theo media id (test tự xoá sau khi dùng)</summary>
+    public ConcurrentDictionary<Guid, Exception> ConvertFailures { get; } = new();
+
     public Task<MediaProcessResult> ConvertToWebpAsync(Guid mediaId, CancellationToken cancellationToken)
     {
+        if (ConvertFailures.TryGetValue(mediaId, out Exception? failure))
+            throw failure;
         return Task.FromResult(new MediaProcessResult
         {
             ObjectKey = $"img/{mediaId}.webp",

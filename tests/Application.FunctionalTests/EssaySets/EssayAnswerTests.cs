@@ -87,6 +87,29 @@ public class EssayAnswerTests : BaseTestFixture
         await FluentActions.Invoking(() => AnswerAsync("  \n ")).Should().ThrowAsync<ErrorCodeException>();
     }
 
+    [TestCase("<p></p>", "Html")]
+    [TestCase("<p>&nbsp; </p><p><br></p>", "Html")]
+    [TestCase("media:11111111-2222-3333-4444-555555555555", "PlainText")]
+    public async Task Create_RejectsBlankContent(string content, string format)
+    {
+        await SetUpPublicQuestionAsync();
+        await RunAsDefaultUserAsync();
+
+        await FluentActions.Invoking(() => AnswerAsync(content, format)).Should().ThrowAsync<ErrorCodeException>();
+    }
+
+    [TestCase("a ![](https://evil.test/x.png)", "Markdown")]
+    [TestCase("a\n![](http://evil.test/x.png)", "PlainText")]
+    [TestCase("<p>a</p><img src=\"https://evil.test/x.png\">", "Html")]
+    [TestCase("<p>a</p><IMG alt=x SRC='//evil.test/x.png'>", "Html")]
+    public async Task Create_RejectsExternalImages(string content, string format)
+    {
+        await SetUpPublicQuestionAsync();
+        await RunAsDefaultUserAsync();
+
+        await FluentActions.Invoking(() => AnswerAsync(content, format)).Should().ThrowAsync<ErrorCodeException>();
+    }
+
     [Test]
     public async Task Create_AcceptsImageOnly()
     {

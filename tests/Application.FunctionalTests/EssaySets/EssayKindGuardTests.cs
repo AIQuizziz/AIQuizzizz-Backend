@@ -102,6 +102,27 @@ public class EssayKindGuardTests : BaseTestFixture
     }
 
     [Test]
+    public async Task UpdateLearnHistory_IgnoresQuestionsOutsideTheSet()
+    {
+        Guid userId = await RunAsUserWithPlanAsync();
+        (QuestionSet Set, Question Question) essay = await CreateSetAsync(userId, QuestionSetKind.Essay, "Bộ tự luận");
+        (QuestionSet Set, Question Question) quiz = await CreateSetAsync(userId, QuestionSetKind.Quiz, "Bộ trắc nghiệm");
+
+        await SendAsync(new UpdateQuestionSetHistoryCommand
+        {
+            QuestionSetId = quiz.Set.Id,
+            Questions = new List<QuestionHistoryUpdate>
+            {
+                new() { QuestionId = quiz.Question.Id, IsCorrect = true },
+                new() { QuestionId = essay.Question.Id, IsCorrect = true }
+            }
+        });
+
+        (await FindAsync<UserQuestionSetHistory>(userId, quiz.Question.Id)).Should().NotBeNull();
+        (await FindAsync<UserQuestionSetHistory>(userId, essay.Question.Id)).Should().BeNull();
+    }
+
+    [Test]
     public async Task ResetLearnHistory_RejectsEssaySet()
     {
         Guid userId = await RunAsUserWithPlanAsync();

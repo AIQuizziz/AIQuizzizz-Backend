@@ -70,6 +70,18 @@ public class EssaySetCrudTests : BaseTestFixture
     }
 
     [Test]
+    public async Task Update_WithoutVisibility_IsRejected_SetStaysPrivate()
+    {
+        await RunAsDefaultUserAsync();
+        Guid id = await CreateSetAsync();
+
+        await FluentActions.Invoking(() => SendAsync(new UpdateEssaySetCommand { EssaySetId = id, Name = "Mới" }))
+            .Should().ThrowAsync<Exception>();
+
+        (await FindAsync<QuestionSet>(id))!.VisibilityMode.Should().Be(QuestionSetVisibilityMode.Private);
+    }
+
+    [Test]
     public async Task Delete_SoftDeletes()
     {
         await RunAsDefaultUserAsync();

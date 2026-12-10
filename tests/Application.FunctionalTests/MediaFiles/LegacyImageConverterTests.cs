@@ -1,6 +1,7 @@
 using CleanArchitectureBase.Application.Common.Exceptions;
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.MediaFiles.Commands;
+using CleanArchitectureBase.Application.MediaFiles.Dtos;
 using CleanArchitectureBase.Application.MediaFiles.Services;
 using CleanArchitectureBase.Domain.Entities;
 using CleanArchitectureBase.Application.Command.UnitTests.Fakes;
@@ -100,5 +101,68 @@ public class LegacyImageConverterTests : BaseTestFixture
 
         await RunAsAdministratorAsync();
         await SendAsync(new CleanupLegacyJpegCommand());
+    }
+
+    private static async Task<int> LoadLegacyAsync()
+    {
+        using IServiceScope scope = CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ILegacyImageConverter>().LoadLegacyKeysAsync(CancellationToken.None);
+    }
+
+    [Test]
+    public async Task LegacyImage_IsSignedAsJpegUntilConverted()
+    {
+        Guid userId = await RunAsDefaultUserAsync();
+        Guid legacy = await AddMediaAsync(userId, MediaType.Image, "img/{id}.jpg", "image/jpeg");
+        Guid fresh = await AddMediaAsync(userId, MediaType.Image, "img/{id}.webp", "image/webp");
+
+        (await LoadLegacyAsync()).Should().Be(1);
+        QuestionMediaDto.From(legacy, MediaType.Image)!.Url.Should().Contain($"img/{legacy}.jpg");
+        QuestionMediaDto.From(fresh, MediaType.Image)!.Url.Should().Contain($"img/{fresh}.webp");
+
+        await ConvertAllAsync();
+
+        QuestionMediaDto.From(legacy, MediaType.Image)!.Url.Should().Contain($"img/{legacy}.webp");
+    }
+
+    [Test]
+    public async Task TransientFailure_ConvertsOthers_ThenThrowsForRetry()
+    {
+        Guid userId = await RunAsDefaultUserAsync();
+        Guid ok = await AddMediaAsync(userId, MediaType.Image, "img/{id}.jpg", "image/jpeg");
+        Guid down = await AddMediaAsync(userId, MediaType.Image, "img/{id}.jpg", "image/jpeg");
+        await LoadLegacyAsync();
+        MediaAi().ConvertFailures[down] = new HttpRequestException("media-ai not ready");
+        try
+        {
+            await FluentActions.Invoking(ConvertAllAsync).Should().ThrowAsync<Exception>();
+        }
+        finally
+        {
+            MediaAi().ConvertFailures.TryRemove(down, out _);
+        }
+
+        (await FindAsync<Media>(ok))!.ObjectKey.Should().Be($"img/{ok}.webp");
+        (await FindAsync<Media>(down))!.ObjectKey.Should().Be($"img/{down}.jpg");
+        QuestionMediaDto.From(down, MediaType.Image)!.Url.Should().Contain($"img/{down}.jpg");
+        (await ConvertAllAsync()).Should().Be(1);
+    }
+
+    [Test]
+    public async Task MissingJpeg_IsSkippedWithoutThrowing()
+    {
+        Guid userId = await RunAsDefaultUserAsync();
+        Guid missing = await AddMediaAsync(userId, MediaType.Image, "img/{id}.jpg", "image/jpeg");
+        Guid ok = await AddMediaAsync(userId, MediaType.Image, "img/{id}.jpg", "image/jpeg");
+        MediaAi().ConvertFailures[missing] = new MediaAiException("MEDIA_NOT_FOUND", 404, "Object not found");
+        try
+        {
+            (await ConvertAllAsync()).Should().Be(1);
+        }
+        finally
+        {
+            MediaAi().ConvertFailures.TryRemove(missing, out _);
+        }
+        (await FindAsync<Media>(ok))!.ObjectKey.Should().Be($"img/{ok}.webp");
     }
 }

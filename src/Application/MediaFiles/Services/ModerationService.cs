@@ -242,7 +242,7 @@ public class ModerationService : IModerationService
                 test.QuestionCount = Math.Max(0, test.QuestionCount - group.Count());
         }
 
-        await StripFromEssayContentAsync(media.Id);
+        int strippedEssayContents = await StripFromEssayContentAsync(media.Id);
 
         var reasonText = DescribeReasons(result.Reasons);
         await RecordStrikeAsync(media, $"Ảnh vi phạm tiêu chuẩn cộng đồng ({reasonText})", questions.Count);
@@ -252,14 +252,17 @@ public class ModerationService : IModerationService
 
         await DeleteObjectsSafeAsync(media);
         await BanOrNotifyAsync(media.OwnerId,
-            $"Một ảnh bạn tải lên bị phát hiện vi phạm ({reasonText}). {questions.Count} câu hỏi dùng ảnh này đã bị xóa.");
+            $"Một ảnh bạn tải lên bị phát hiện vi phạm ({reasonText})."
+            + (questions.Count > 0 ? $" {questions.Count} câu hỏi dùng ảnh này đã bị xóa." : string.Empty)
+            + (strippedEssayContents > 0 ? $" Ảnh đã được gỡ khỏi {strippedEssayContents} câu hỏi/câu trả lời tự luận." : string.Empty));
     }
 
     /// <summary>
     /// Ảnh chèn trong nội dung tự luận (media:&lt;guid&gt;): chỉ gỡ ảnh khỏi câu hỏi/câu trả lời, giữ phần chữ.
     /// Không đổi AnswerEditedAt (không tính là người viết sửa bài).
     /// </summary>
-    private async Task StripFromEssayContentAsync(Guid mediaId)
+    /// <returns>Số câu hỏi + câu trả lời tự luận đã gỡ ảnh</returns>
+    private async Task<int> StripFromEssayContentAsync(Guid mediaId)
     {
         string token = $"media:{mediaId}".ToLowerInvariant();
 
@@ -275,6 +278,7 @@ public class ModerationService : IModerationService
             .ToListAsync();
         foreach (UserQuestionSetHistory answer in answers)
             answer.AnswerText = MediaRefs.Strip(answer.AnswerText!, mediaId);
+        return essayQuestions.Count + answers.Count;
     }
 
     /// <summary>Ghi 1 vi phạm cho chủ ảnh và lưu mọi thay đổi đang chờ</summary>

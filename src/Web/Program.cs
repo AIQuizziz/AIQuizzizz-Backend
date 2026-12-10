@@ -119,8 +119,17 @@ app.MapEndpoints();
     recurringJobs.AddOrUpdate<IModerationService>("violation-daily-review", s => s.DailyReviewAsync(), moderation.DailyReviewCron);
 }
 
-// Chuyển ảnh JPEG cũ sang WebP một lần (bật bằng Media__ConvertLegacyJpegOnStartup=true, tắt lại sau khi xong)
-if (app.Services.GetRequiredService<IOptions<MediaSettings>>().Value.ConvertLegacyJpegOnStartup)
+// Ảnh JPEG cũ: URL vẫn ký img/<id>.jpg cho tới khi được chuyển sang WebP (không có khoảng ảnh vỡ sau deploy)
+int legacyJpegCount;
+using (IServiceScope scope = app.Services.CreateScope())
+{
+    legacyJpegCount = await scope.ServiceProvider.GetRequiredService<ILegacyImageConverter>()
+        .LoadLegacyKeysAsync(CancellationToken.None);
+}
+
+// Chuyển ảnh JPEG cũ sang WebP khi còn ảnh JPEG (Media__ConvertLegacyJpegOnStartup, chạy lại vô hại).
+// Lỗi tạm thời (media-ai chưa nạp xong model) -> job ném lỗi, Hangfire tự thử lại
+if (legacyJpegCount > 0 && app.Services.GetRequiredService<IOptions<MediaSettings>>().Value.ConvertLegacyJpegOnStartup)
 {
     app.Services.GetRequiredService<IBackgroundJobClient>()
         .Enqueue<ILegacyImageConverter>(c => c.ConvertAllAsync(CancellationToken.None));

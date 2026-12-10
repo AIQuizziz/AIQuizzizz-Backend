@@ -22,7 +22,8 @@ public class UpdateEssaySetCommand : IRequest<Guid>
     public Guid EssaySetId { get; set; }
     public string? Name { get; set; }
     public string? Description { get; set; }
-    public QuestionSetVisibilityMode VisibilityMode { get; set; }
+    /// <summary>Bắt buộc: thiếu trường này không được ngầm thành Public (lộ câu trả lời)</summary>
+    public QuestionSetVisibilityMode? VisibilityMode { get; set; }
 }
 
 [Authorize]
@@ -53,7 +54,9 @@ public class UpdateEssaySetCommandValidator : AbstractValidator<UpdateEssaySetCo
             .MaximumLength(200).WithMessage("Tên bộ câu hỏi không được vượt quá 200 ký tự");
         RuleFor(x => x.Description)
             .MaximumLength(500).WithMessage("Mô tả không được vượt quá 500 ký tự");
-        RuleFor(x => x.VisibilityMode).IsInEnum();
+        RuleFor(x => x.VisibilityMode)
+            .NotNull().WithMessage("Chế độ hiển thị không được để trống")
+            .IsInEnum();
     }
 }
 
@@ -113,7 +116,7 @@ public class UpdateEssaySetCommandHandler : IRequestHandler<UpdateEssaySetComman
 
         set.Name = request.Name!.Trim();
         set.Description = request.Description;
-        set.VisibilityMode = request.VisibilityMode;
+        set.VisibilityMode = request.VisibilityMode!.Value;
         await _context.SaveChangesAsync(cancellationToken);
         return set.Id;
     }
