@@ -33,9 +33,9 @@ public class SearchOwnAndSharedQuestionSetQueryValidator : AbstractValidator<Sea
         RuleFor(x => x.FilterBy)
             .Must(filter => string.IsNullOrEmpty(filter) || new[]
             {
-                "CreatedByMe", "ShareWithMe"
+                "CreatedByMe", "ShareWithMe", "Reviewing"
             }.Contains(filter))
-            .WithMessage("FilterBy must be either 'CreatedByMe' or 'ShareWithMe'.");
+            .WithMessage("FilterBy must be CreatedByMe, ShareWithMe or Reviewing.");
             
         RuleFor(x => x.SortBy)
             .Must(filter => string.IsNullOrEmpty(filter) || new[]

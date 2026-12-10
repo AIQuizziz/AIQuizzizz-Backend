@@ -171,4 +171,8 @@ public static class ErrorCodes
     public const string AVATAR_VIOLATED = nameof(AVATAR_VIOLATED);
     public const string AVATAR_MODERATION_FAILED = nameof(AVATAR_MODERATION_FAILED);
     public const string AVATAR_NOT_FOUND = nameof(AVATAR_NOT_FOUND);
+
+    //Review (ôn tập)
+    public const string REVIEW_QUESTION_NOT_FOUND = nameof(REVIEW_QUESTION_NOT_FOUND);
+    public const string REVIEW_INVALID_SCOPE = nameof(REVIEW_INVALID_SCOPE);
 }

@@ -60,6 +60,9 @@ public class ApplicationDbContext : IdentityDbContext<UserAccount,
     public DbSet<Media> Media => Set<Media>();
     public DbSet<UserViolation> UserViolations => Set<UserViolation>();
     public DbSet<ExtensionSetting> ExtensionSettings => Set<ExtensionSetting>();
+    public DbSet<UserQuestionReview> UserQuestionReviews => Set<UserQuestionReview>();
+    public DbSet<ReviewLog> ReviewLogs => Set<ReviewLog>();
+    public DbSet<UserReviewSetting> UserReviewSettings => Set<UserReviewSetting>();
 
     // public override DbSet<ApplicationUserRole> UserRoles { get; set; }
     // public override DbSet<ApplicationRole> Roles { get; set; }

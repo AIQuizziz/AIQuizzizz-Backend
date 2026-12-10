@@ -280,6 +280,8 @@ public class CaptureFlashcardCommandHandler : IRequestHandler<CaptureFlashcardCo
             QuestionSetId = created.Id,
             ShareMode = QuestionSetUserShareMode.Owner
         });
+        // Bộ theo kỳ mới: đưa vào thư mục extension để ôn chung (lưu cùng câu hỏi đầu tiên)
+        await ExtensionFolder.AddSetAsync(_context, userId, created.Id, ct);
         return created;
     }
 }

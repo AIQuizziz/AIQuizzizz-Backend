@@ -872,6 +872,59 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                     b.ToTable("QuestionSetUsers");
                 });
 
+            modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.ReviewLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientReviewId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("DifficultyAfter")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset>("DueAfter")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DueBefore")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DurationMs")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("StabilityAfter")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("StateBefore")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("UserId", "ClientReviewId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ReviewedAt");
+
+                    b.ToTable("ReviewLogs");
+                });
+
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.SystemSetting", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1306,6 +1359,49 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                     b.ToTable("DomainUsers");
                 });
 
+            modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.UserQuestionReview", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("Difficulty")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset>("Due")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Lapses")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("LastReview")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Reps")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("Stability")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("Step")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "QuestionId");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("UserId", "Due");
+
+                    b.ToTable("UserQuestionReviews");
+                });
+
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.UserQuestionSetAccessHistory", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1367,6 +1463,27 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                     b.HasIndex("QuestionId");
 
                     b.ToTable("UserQuestionSetHistories");
+                });
+
+            modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.UserReviewSetting", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MaxReviewsPerDay")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NewCardsPerDay")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserReviewSettings");
                 });
 
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.UserSubscription", b =>
@@ -2124,6 +2241,21 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.ReviewLog", b =>
+                {
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.Question", null)
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.SystemSetting", b =>
                 {
                     b.HasOne("CleanArchitectureBase.Domain.Entities.User", "CreatedByUser")
@@ -2301,6 +2433,23 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                     b.Navigation("AvatarMedia");
                 });
 
+            modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.UserQuestionReview", b =>
+                {
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.Question", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+                });
+
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.UserQuestionSetAccessHistory", b =>
                 {
                     b.HasOne("CleanArchitectureBase.Domain.Entities.QuestionSet", "QuestionSet")
@@ -2344,6 +2493,15 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                     b.Navigation("Question");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.UserReviewSetting", b =>
+                {
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.UserSubscription", b =>

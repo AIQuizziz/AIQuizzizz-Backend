@@ -55,6 +55,11 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
                 .RemoveAll<IEmailService>()
                 .AddTransient(_ => Mock.Of<IEmailService>());
 
+            // đồng hồ chỉnh được (Testing.SetUtcNow), mặc định giờ hệ thống
+            services
+                .RemoveAll<TimeProvider>()
+                .AddSingleton<TimeProvider>(Clock);
+
             services.RemoveAll<IHostedService>();
             services.AddHangfire(configuration => configuration
                 .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
