@@ -3,6 +3,7 @@ using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Models;
 using CleanArchitectureBase.Application.QuestionSets.Dtos;
 using CleanArchitectureBase.Application.QuestionSets.Services;
+using CleanArchitectureBase.Application.Reviews.Services;
 using CleanArchitectureBase.Application.Tags.Dto;
 using CleanArchitectureBase.Domain.Constants;
 using CleanArchitectureBase.Domain.Entities;
@@ -14,11 +15,13 @@ public class QuestionSetService : IQuestionSetService
 {
     private readonly IApplicationDbContext _context;
     private readonly IIdentityService _identityService;
+    private readonly IReviewService _reviewService;
 
-    public QuestionSetService(IApplicationDbContext context, IIdentityService identityService)
+    public QuestionSetService(IApplicationDbContext context, IIdentityService identityService, IReviewService reviewService)
     {
         _context = context;
         _identityService = identityService;
+        _reviewService = reviewService;
     }
 
     //Owner có thể edit hoặc được share trong bảng QuestionSetUser với QuestionSetUserShareMode Editable
@@ -239,12 +242,25 @@ public class QuestionSetService : IQuestionSetService
     {
         var isFilterCreatedByMe = filterBy == "CreatedByMe";
         var isFilterSharedWithMe = filterBy == "ShareWithMe";
+        bool isFilterReviewing = filterBy == "Reviewing";
 
         var query = _context.QuestionSets
             .Include(q => q.CreatedByUser)
             .Include(q => q.QuestionSetUsers)
             .Include(q => q.AccessHistories)
-            .Where(q => q.Kind == QuestionSetKind.Quiz && q.QuestionSetUsers.Any(qsu => qsu.UserId == userId));
+            .Where(q => q.Kind == QuestionSetKind.Quiz);
+
+        if (isFilterReviewing)
+        {
+            // Bộ đang ôn: có ít nhất một câu mình đã có lịch ôn và vẫn xem được (kể cả bộ công khai của người khác)
+            IQueryable<Question> reviewable = await _reviewService.ReviewableQuestionsAsync(userId, cancellationToken);
+            query = query.Where(q => reviewable.Any(rq => rq.QuestionSetId == q.Id
+                                                          && _context.UserQuestionReviews.Any(r => r.UserId == userId && r.QuestionId == rq.Id)));
+        }
+        else
+        {
+            query = query.Where(q => q.QuestionSetUsers.Any(qsu => qsu.UserId == userId));
+        }
 
         if (isFilterCreatedByMe)
         {

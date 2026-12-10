@@ -4,6 +4,15 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — Ôn tập ngắt quãng (FSRS)
+- **Dữ liệu** (migration `SpacedReview`): `UserQuestionReviews` (lịch ôn mỗi người × câu: trạng thái, bước, độ ổn định, độ khó, hạn), `ReviewLogs` (mỗi lần chấm, khoá `(UserId, ClientReviewId)` chống chấm trùng), `UserReviewSettings` (câu mới / ngày mặc định 20, lượt ôn / ngày 200, múi giờ mặc định `Asia/Ho_Chi_Minh`).
+- **Lập lịch FSRS-6** (`FsrsScheduler`, chuyển từ py-fsrs, khớp vector tham chiếu): bước học 1 phút, 10 phút; bước học lại 10 phút; độ nhớ mong muốn 0.9; khoảng tối đa 36500 ngày; có fuzz. Ngày ôn bắt đầu lúc 4 giờ sáng theo múi giờ người dùng.
+- **API `/api/Review`**: `GET|PUT Settings`; `POST Counts` (số câu mới / đến hạn cho tối đa 100 bộ và 100 thư mục, đã trừ hạn mức hôm nay); `GET Due` (tổng câu đến hạn và số bộ); `GET Session?scope=Set|Folder|Due&id=` (tối đa 50 thẻ: câu đang học, câu ôn quá hạn lâu nhất trước, câu mới trộn đều; kèm khoảng xem trước cho 4 mức chấm); `POST Answer` (`questionId`, `rating` 1–4, `clientReviewId`, `durationMs`; gửi lại cùng `clientReviewId` trả trạng thái đã lưu).
+- Chỉ ôn câu của bộ trắc nghiệm còn xem được (công khai, được chia sẻ, qua lớp hoặc thư mục); thẻ từ vựng nháp (chưa có nghĩa) bị bỏ qua. Phiên ôn và chấm cần gói được học (`PLAN_REQUIRE_PLAN`). Làm lại bộ (Learn) không xoá lịch ôn.
+- Thư viện: bộ lọc `FilterBy=Reviewing` (bộ có câu mình đang ôn, kể cả bộ công khai của người khác).
+- Extension: bộ thẻ theo ngày / tuần / tháng mới tạo được đưa vào thư mục `Flashcards (Extension)`; lúc khởi động backend đưa các bộ theo kỳ đã có vào thư mục này (chạy lại vô hại).
+- Mã lỗi mới: `REVIEW_QUESTION_NOT_FOUND`, `REVIEW_INVALID_SCOPE`.
+
 ### Added — Bộ câu hỏi tự luận (Essay)
 - **Dữ liệu** (migration `EssayQuestionSet`): `QuestionSet.Kind` (`Quiz` mặc định / `Essay`), `QuestionType.Essay`, `UserQuestionSetHistory.AnswerText` / `AnswerFormat` / `AnswerEditedAt`; `Questions.QuestionText` nới lên 20000 ký tự (validator trắc nghiệm vẫn 5000). Câu `Essay` lưu `DataJson = "{}"`, `Score = 0`.
 - **API `/api/EssaySet`**: `GET Public`, `GET Mine`, `POST`, `PUT|DELETE {id}`, `GET {id}` (chi tiết + câu hỏi); câu hỏi `POST {id}/Questions`, `PUT|DELETE {id}/Questions/{qid}`, `PUT {id}/Questions/Order`; câu trả lời `GET {id}/Questions/{qid}/Answers` (khách xem được bộ công khai, 20/trang, bài của mình tách riêng `mine`), `POST|PUT|DELETE .../Answers/Mine`. Chia sẻ dùng lại `QuestionSet/{id}/Sharing`.

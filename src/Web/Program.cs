@@ -125,6 +125,13 @@ using (IServiceScope scope = app.Services.CreateScope())
 {
     legacyJpegCount = await scope.ServiceProvider.GetRequiredService<ILegacyImageConverter>()
         .LoadLegacyKeysAsync(CancellationToken.None);
+    // Bộ thẻ theo kỳ của extension tạo trước khi có thư mục "Flashcards (Extension)" (chạy lại vô hại)
+    int extensionSetsFiled = await CleanArchitectureBase.Application.Extension.ExtensionFolder.BackfillAsync(
+        scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(), CancellationToken.None);
+    if (extensionSetsFiled > 0)
+    {
+        app.Logger.LogInformation("Đã đưa {Count} bộ thẻ theo kỳ vào thư mục extension", extensionSetsFiled);
+    }
 }
 
 // Chuyển ảnh JPEG cũ sang WebP khi còn ảnh JPEG (Media__ConvertLegacyJpegOnStartup, chạy lại vô hại).
