@@ -11,6 +11,9 @@ public interface IMediaAiClient
     Task<ModerationResult> ModerateImageAsync(string objectKey, CancellationToken cancellationToken);
 
     Task DeleteAsync(IEnumerable<string> keys, CancellationToken cancellationToken);
+
+    /// <summary>Chuyển ảnh cũ img/&lt;id&gt;.jpg thành img/&lt;id&gt;.webp (không xoá bản JPEG)</summary>
+    Task<MediaProcessResult> ConvertToWebpAsync(Guid mediaId, CancellationToken cancellationToken);
 }
 
 public class MediaProcessResult

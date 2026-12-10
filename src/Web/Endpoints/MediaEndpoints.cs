@@ -18,6 +18,7 @@ public class MediaEndpoints : EndpointGroupBase
         var group = app.MapGroup(this);
 
         group.MapGet(GetMediaPermissions, "Permissions");
+        group.MapPost(CleanupLegacyJpeg, "CleanupLegacyJpeg");
 
         group.MapPost(UploadMedia, "Upload")
             .DisableAntiforgery()
@@ -50,6 +51,15 @@ public class MediaEndpoints : EndpointGroupBase
             },
             Length = file.Length
         });
+        return result.ToOk();
+    }
+
+    /// <summary>
+    /// (Administrator) Xoá các file JPEG cũ sau khi mọi ảnh đã chuyển sang WebP. Trả về số key đã gửi xoá.
+    /// </summary>
+    public async Task<Ok<ApiResponse<int>>> CleanupLegacyJpeg(ISender sender)
+    {
+        int result = await sender.Send(new CleanupLegacyJpegCommand());
         return result.ToOk();
     }
 }

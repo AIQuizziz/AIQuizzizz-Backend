@@ -48,6 +48,9 @@ public class ResetQuestionSetHistoryCommandHandler : IRequestHandler<ResetQuesti
         var canView = await _questionSetService.CanUserViewQuestionSet(userId, questionSet);
         if (canView == false) throw new ErrorCodeException(ErrorCodes.COMMON_FORBIDDEN, "You are not allowed to view this question set");
 
+        // Chặn từ đầu: xoá lịch sử sẽ xoá luôn bài làm của câu tự luận
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
+
         await _userQuestionSetHistoryService.DeleteHistoriesByUserAndSetAsync(userId, request.QuestionSetId, cancellationToken);
 
         return Unit.Value;

@@ -3,6 +3,7 @@ using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Models;
 using CleanArchitectureBase.Application.Common.Security;
 using CleanArchitectureBase.Domain.Constants;
+using CleanArchitectureBase.Domain.Entities;
 
 namespace CleanArchitectureBase.Application.FolderTest;
 
@@ -72,7 +73,7 @@ public class SearchQuestionSetInFolderQueryHandler : IRequestHandler<SearchQuest
         accessUser.IsViewed = true;
 
         var questionSets = _context.FolderQuestionSets
-            .Where(f => f.FolderId == rq.FolderId && f.Folder != null && f.Folder.IsDeleted == false && f.QuestionSet!.IsDeleted == false
+            .Where(f => f.FolderId == rq.FolderId && f.Folder != null && f.Folder.IsDeleted == false && f.QuestionSet!.IsDeleted == false && f.QuestionSet.Kind == QuestionSetKind.Quiz
                         && (string.IsNullOrEmpty(rq.QuestionSetName) || f.QuestionSet!.Name.ToLower().Contains(rq.QuestionSetName.ToLower())))
             .OrderByDescending(f => f.Created)
             .Select(f => new QuestionSetInFolderDto

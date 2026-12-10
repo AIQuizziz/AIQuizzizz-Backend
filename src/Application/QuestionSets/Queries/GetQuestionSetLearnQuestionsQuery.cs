@@ -64,6 +64,8 @@ public class GetQuestionSetLearnQuestionsQueryHandler : IRequestHandler<GetQuest
         var canView = await _questionSetService.CanUserViewQuestionSet(_user.UserId, questionSet);
         if (canView == false) throw new ErrorCodeException(ErrorCodes.COMMON_FORBIDDEN, "You are not allowed to view this question set");
 
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
+
         // Check xem người dùng có quyền học không
         if (!await _planService.CanLearn(_user.UserId!.Value))
             throw new ErrorCodeException(ErrorCodes.PLAN_REQUIRE_PLAN, "You are not allowed to learn");

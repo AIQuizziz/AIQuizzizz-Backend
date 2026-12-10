@@ -182,6 +182,7 @@ public static class DependencyInjection
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IQuestionService, QuestionService>();
         services.AddScoped<IQuestionSetService, QuestionSetService>();
+        services.AddScoped<CleanArchitectureBase.Application.EssaySets.Media.IEssayMediaService, CleanArchitectureBase.Application.EssaySets.Media.EssayMediaService>();
         services.AddScoped<IUserQuestionSetHistoryService, UserQuestionSetHistoryService>();
         services.AddScoped<IPlanService, PlanService>(); // FreeAccess: PlanSettings__FreeAccess=true
         services.AddScoped<IClassService, ClassService>();
@@ -201,6 +202,7 @@ public static class DependencyInjection
         services.AddSingleton<MediaPublicOrigins>();
         services.AddHttpClient<IMediaAiClient, MediaAiClient>(client => client.Timeout = TimeSpan.FromMinutes(10));
         services.AddScoped<IModerationScheduler, HangfireModerationScheduler>();
+        services.AddScoped<CleanArchitectureBase.Application.MediaFiles.Services.ILegacyImageConverter, CleanArchitectureBase.Application.MediaFiles.Services.LegacyImageConverter>();
 
         // Thẻ ghi nhớ từ extension: tra từ điển + dịch (host cố định, có cache)
         // Tra từ + dịch từ: WiktAPI tự host khi có Wiktapi__BaseUrl, không thì Free Dictionary API + MyMemory (dịch vụ ngoài)

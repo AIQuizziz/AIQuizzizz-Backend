@@ -86,6 +86,9 @@
             if (!await _questionSetService.CanUserEditQuestionSet(_currentUser.UserId!.Value, questionSet.Id))
                 throw new ErrorCodeException(ErrorCodes.COMMON_FORBIDDEN);
 
+            // Lưu cả bộ kiểu trắc nghiệm sẽ phá bộ tự luận (bộ tự luận sửa từng câu qua EssaySets)
+            QuestionSetKindGuard.EnsureQuiz(questionSet);
+
             // Cập nhật thông tin
             questionSet.Name = request.Name!;
             questionSet.Description = request.Description!;

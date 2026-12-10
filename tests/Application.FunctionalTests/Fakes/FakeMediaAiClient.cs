@@ -16,12 +16,29 @@ public class FakeMediaAiClient : IMediaAiClient
     public Task<MediaProcessResult> ProcessAsync(Stream file, string fileName, string contentType, Guid mediaId, string kind,
         CancellationToken cancellationToken)
     {
-        var key = kind == "image" ? $"img/{mediaId}.jpg" : $"vid/{mediaId}.mp4";
+        var key = kind == "image" ? $"img/{mediaId}.webp" : $"vid/{mediaId}.mp4";
         _fileNameByKey[key] = fileName;
         return Task.FromResult(new MediaProcessResult
         {
             ObjectKey = key,
-            ContentType = kind == "image" ? "image/jpeg" : "video/mp4",
+            ContentType = kind == "image" ? "image/webp" : "video/mp4",
+            Size = 1234,
+            Width = 512,
+            Height = 512
+        });
+    }
+
+    /// <summary>Lỗi giả cho ConvertToWebpAsync theo media id (test tự xoá sau khi dùng)</summary>
+    public ConcurrentDictionary<Guid, Exception> ConvertFailures { get; } = new();
+
+    public Task<MediaProcessResult> ConvertToWebpAsync(Guid mediaId, CancellationToken cancellationToken)
+    {
+        if (ConvertFailures.TryGetValue(mediaId, out Exception? failure))
+            throw failure;
+        return Task.FromResult(new MediaProcessResult
+        {
+            ObjectKey = $"img/{mediaId}.webp",
+            ContentType = "image/webp",
             Size = 1234,
             Width = 512,
             Height = 512

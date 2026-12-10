@@ -51,6 +51,8 @@ public class GetRatingQueryHandler : IRequestHandler<GetRatingQuery, GetRatingDt
         if (!canView)
             throw new ErrorCodeException(ErrorCodes.USER_NOT_ACCESS_TO_QUESTION_SET);
 
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
+
         var rating = await _context.QuestionSetRatings
             .Where(x => x.QuestionSetId == rq.QuestionSetId && x.CreatedBy.Equals(_user.UserId))
             .FirstOrDefaultAsync(cancellationToken);

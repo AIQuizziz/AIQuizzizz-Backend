@@ -54,7 +54,7 @@ public class AvatarTests : BaseTestFixture
         // ai cũng lấy được URL ảnh (thẻ <img> không gửi token)
         Logout();
         var url = await SendAsync(new GetAvatarUrlQuery { AvatarId = result.AvatarId.Value });
-        url.Should().Contain($"img/{result.AvatarId}.jpg");
+        url.Should().Contain($"img/{result.AvatarId}.webp");
     }
 
     [Test]
@@ -67,7 +67,7 @@ public class AvatarTests : BaseTestFixture
 
         (await GetUserAsync(userId)).AvatarMediaId.Should().Be(second.AvatarId);
         (await FindAsync<Media>(first.AvatarId!.Value))!.IsDeleted.Should().BeTrue();
-        MediaAi().DeletedKeys.Should().Contain($"img/{first.AvatarId}.jpg");
+        MediaAi().DeletedKeys.Should().Contain($"img/{first.AvatarId}.webp");
 
         // ảnh cũ không còn là avatar -> không lấy được URL
         await FluentActions.Invoking(() => SendAsync(new GetAvatarUrlQuery { AvatarId = first.AvatarId.Value }))
@@ -168,7 +168,7 @@ public class AvatarTests : BaseTestFixture
         result.AvatarId.Should().BeNull();
         (await GetUserAsync(userId)).AvatarMediaId.Should().BeNull();
         (await FindAsync<Media>(uploaded.AvatarId!.Value))!.IsDeleted.Should().BeTrue();
-        MediaAi().DeletedKeys.Should().Contain($"img/{uploaded.AvatarId}.jpg");
+        MediaAi().DeletedKeys.Should().Contain($"img/{uploaded.AvatarId}.webp");
     }
 
     [Test]

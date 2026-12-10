@@ -65,7 +65,7 @@ public class SearchQuestionSetQueryHandler : IRequestHandler<SearchQuestionSetQu
             .Include(x => x.Questions)
             .Include(x => x.ClassQuestionSets)
             .Include(qs => qs.QuestionSetUsers)
-            .Where(qs => qs.ClassQuestionSets.Any(x => x.ClassId == rq.ClassId) &&
+            .Where(qs => qs.Kind == QuestionSetKind.Quiz && qs.ClassQuestionSets.Any(x => x.ClassId == rq.ClassId) &&
                          (string.IsNullOrEmpty(rq.Name) || qs.Name.ToLower().Contains(rq.Name.ToLower())));
 
         return await PaginatedList<QuestionSetForListResponseDto>.CreateAsync(

@@ -37,6 +37,8 @@ public class GetQuestionSetQuestionsQueryHandler : IRequestHandler<GetQuestionSe
         var canView = await _questionSetService.CanUserViewQuestionSet(_user.UserId, questionSet);
         if (canView == false) throw new ErrorCodeException(ErrorCodes.COMMON_FORBIDDEN, "You are not allowed to view this question set");
 
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
+
         var result = await _questionService.GetQuestionsBySetIdForDetailAsync(request.QuestionSetId, _user.UserId, cancellationToken);
         return result;
     }

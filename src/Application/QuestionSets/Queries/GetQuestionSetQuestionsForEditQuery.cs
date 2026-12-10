@@ -38,6 +38,8 @@ public class GetQuestionSetQuestionsForEditQueryHandler : IRequestHandler<GetQue
         var canUserEdit = await _questionSetService.CanUserEditQuestionSet(_user.UserId!.Value, questionSet.Id);
         if (canUserEdit == false) throw new ErrorCodeException(ErrorCodes.COMMON_FORBIDDEN, "You are not allowed to view this question set");
 
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
+
         var questions = await _context.Questions
             .Where(q =>
                 q.QuestionSetId == request.QuestionSetId

@@ -53,6 +53,14 @@ public class MediaAiClient : IMediaAiClient
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public async Task<MediaProcessResult> ConvertToWebpAsync(Guid mediaId, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _httpClient.PostAsJsonAsync("media/convert-webp",
+            new { mediaId = mediaId.ToString() }, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return (await response.Content.ReadFromJsonAsync<MediaProcessResult>(JsonOptions, cancellationToken))!;
+    }
+
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (response.IsSuccessStatusCode)

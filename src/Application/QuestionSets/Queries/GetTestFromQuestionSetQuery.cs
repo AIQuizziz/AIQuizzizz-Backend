@@ -73,6 +73,8 @@ public class GetTestFromQuestionSetQueryHandler : IRequestHandler<GetTestFromQue
         if (!canView)
             throw new ErrorCodeException(ErrorCodes.USER_NOT_ACCESS_TO_QUESTION_SET);
 
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
+
        
         // Chỉ lấy câu hỏi chưa xoá thuộc các loại được chọn; không bao giờ ném lỗi khi thiếu câu hỏi
         var selectedTypes = rq.QuestionTypes.Distinct().ToList();

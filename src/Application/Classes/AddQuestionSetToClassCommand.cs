@@ -2,6 +2,7 @@
 using CleanArchitectureBase.Application.Common.Exceptions;
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Security;
+using CleanArchitectureBase.Application.QuestionSets;
 using CleanArchitectureBase.Domain.Constants;
 using CleanArchitectureBase.Domain.Entities;
 
@@ -75,6 +76,8 @@ public class AddQuestionSetToClassCommandHandler : IRequestHandler<AddQuestionSe
             throw new ErrorCodeException(ErrorCodes.NOT_HAVE_PERMISSION_TO_ADD_QUESTION_SET,
                 "Không có quyền add question set");
         }
+
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
 
         var classQuestion = await _context.ClassQuestionSets
             .Where(x => x.ClassId == classById.Id && x.QuestionSetId == rq.QuestionSetId)

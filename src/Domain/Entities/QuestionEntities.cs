@@ -7,7 +7,9 @@ public enum QuestionType
     Ordering,
     ShortText,
     /// <summary>Thẻ ghi nhớ ngôn ngữ: mặt trước = QuestionText, mặt sau = DataJson (QTypeLanguageFlashcard). Khi học/kiểm tra được dựng thành trắc nghiệm.</summary>
-    LanguageFlashcard
+    LanguageFlashcard,
+    /// <summary>Câu tự luận (bộ QuestionSetKind.Essay): nội dung là QuestionText, câu trả lời lưu ở UserQuestionSetHistory.AnswerText</summary>
+    Essay
 }
 
 public enum TextFormat
@@ -23,6 +25,13 @@ public enum QuestionSetVisibilityMode
     Public = 0, //Các số có thể dùng để đẩy vào priority nếu cần
     Private = 1,
     // OnlyClass = 2
+}
+
+/// <summary>Loại bộ câu hỏi: trắc nghiệm (mọi luồng cũ) hoặc tự luận (khu riêng, chỉ chứa câu Essay)</summary>
+public enum QuestionSetKind
+{
+    Quiz = 0,
+    Essay = 1
 }
 
 public enum QuestionSetUserShareMode
@@ -200,6 +209,8 @@ public class QuestionSet : BaseAuditableEntity
     public required string Name { get; set; }
     public string? Description { get; set; }
     public QuestionSetVisibilityMode VisibilityMode { get; set; }
+    /// <summary>Đặt lúc tạo, không đổi được</summary>
+    public QuestionSetKind Kind { get; set; } = QuestionSetKind.Quiz;
     public int QuestionCount { get; set; }
     public List<Question> Questions { get; set; } = new();
     public bool IsDeleted { get; set; }
@@ -253,7 +264,13 @@ public class UserQuestionSetHistory : BaseAuditableEntity
 {
     public required Guid UserId { get; set; }
     public required Guid QuestionId { get; set; }
+    /// <summary>Câu tự luận: luôn true (nghĩa là "đã trả lời")</summary>
     public required bool IsCorrect { get; set; }
+    /// <summary>Câu trả lời tự luận (null với câu trắc nghiệm)</summary>
+    public string? AnswerText { get; set; }
+    public TextFormat? AnswerFormat { get; set; }
+    /// <summary>Lần chính người viết sửa câu trả lời gần nhất (hệ thống gỡ ảnh vi phạm không đổi trường này)</summary>
+    public DateTimeOffset? AnswerEditedAt { get; set; }
 
     public User? User { get; set; }
     public Question? Question { get; set; }

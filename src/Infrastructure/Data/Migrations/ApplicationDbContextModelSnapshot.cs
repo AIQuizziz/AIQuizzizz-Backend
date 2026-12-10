@@ -695,8 +695,8 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("QuestionText")
-                        .HasMaxLength(5000)
-                        .HasColumnType("character varying(5000)");
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)");
 
                     b.Property<float>("Score")
                         .ValueGeneratedOnAdd()
@@ -753,6 +753,13 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Quiz");
 
                     b.Property<DateTimeOffset>("LastModified")
                         .HasColumnType("timestamp with time zone");
@@ -1327,6 +1334,16 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
 
                     b.Property<Guid>("QuestionId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AnswerEditedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AnswerFormat")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("AnswerText")
+                        .HasColumnType("text");
 
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");

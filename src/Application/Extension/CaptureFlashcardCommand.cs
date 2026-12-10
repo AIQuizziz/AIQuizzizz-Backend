@@ -1,3 +1,4 @@
+using CleanArchitectureBase.Application.QuestionSets;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using CleanArchitectureBase.Application.Common.Exceptions;
@@ -249,6 +250,7 @@ public class CaptureFlashcardCommandHandler : IRequestHandler<CaptureFlashcardCo
             if (!await _questionSetService.CanUserEditQuestionSet(userId, set.Id))
                 throw new ErrorCodeException(ErrorCodes.COMMON_FORBIDDEN,
                     "Bạn không còn quyền sửa bộ câu hỏi đích trong cài đặt extension. Hãy chọn bộ khác trong tab Cài đặt.");
+            QuestionSetKindGuard.EnsureQuiz(set);
             return set;
         }
 

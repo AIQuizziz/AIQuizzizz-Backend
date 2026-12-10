@@ -34,6 +34,9 @@ public class GetQuestionSetDetailQueryHandler : IRequestHandler<GetQuestionSetDe
         var canView = await _questionSetService.CanUserViewQuestionSet(_user.UserId, questionSet);
         if (canView == false) throw new ErrorCodeException(ErrorCodes.COMMON_FORBIDDEN, "You are not allowed to view this question set");
 
+        // Bộ tự luận có trang chi tiết riêng (EssaySets), không ghi lịch sử truy cập trắc nghiệm
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
+
         if (_user.UserId != null)
         {
             var existingHistory = await _context.UserQuestionSetAccessHistories

@@ -40,6 +40,8 @@ public class GetQuestionSetQuestionsForCopyQueryHandler : IRequestHandler<GetQue
         var canUserEdit = await _questionSetService.CanUserEditQuestionSet(_user.UserId!.Value, questionSet.Id);
         if (canUserEdit == false) throw new ErrorCodeException(ErrorCodes.COMMON_FORBIDDEN, "You are not allowed to view this question set");
 
+        QuestionSetKindGuard.EnsureQuiz(questionSet);
+
         var canCopyOrImport = await _planService.CanCopyOrImportQuestionSet(_user.UserId!.Value);
         if (canCopyOrImport == false)
             throw new ErrorCodeException(ErrorCodes.PLAN_REQUIRE_PLAN,
