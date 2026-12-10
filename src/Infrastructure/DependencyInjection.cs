@@ -185,6 +185,7 @@ public static class DependencyInjection
         services.AddScoped<CleanArchitectureBase.Application.EssaySets.Media.IEssayMediaService, CleanArchitectureBase.Application.EssaySets.Media.EssayMediaService>();
         services.AddScoped<IUserQuestionSetHistoryService, UserQuestionSetHistoryService>();
         services.AddScoped<IPlanService, PlanService>(); // FreeAccess: PlanSettings__FreeAccess=true
+        services.AddScoped<CleanArchitectureBase.Application.Reviews.Services.IReviewService, CleanArchitectureBase.Application.Reviews.Services.ReviewService>();
         services.AddScoped<IClassService, ClassService>();
         services.AddScoped<ITestService, TestService>();
         services.AddScoped<IFolderTestService, FolderTestService>();

@@ -1,4 +1,5 @@
 using CleanArchitectureBase.Application.Common.Models;
+using CleanArchitectureBase.Application.Reviews.Queries;
 using CleanArchitectureBase.Application.Reviews.Settings;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -14,6 +15,8 @@ public class ReviewEndpoints : EndpointGroupBase
 
         group.MapGet(GetReviewSetting, "Settings");
         group.MapPut(UpdateReviewSetting, "Settings");
+        group.MapPost(GetReviewCounts, "Counts");
+        group.MapGet(GetReviewDueSummary, "Due");
     }
 
     public async Task<Ok<ApiResponse<ReviewSettingDto>>> GetReviewSetting(ISender sender)
@@ -25,6 +28,18 @@ public class ReviewEndpoints : EndpointGroupBase
     public async Task<Ok<ApiResponse<ReviewSettingDto>>> UpdateReviewSetting([FromBody] UpdateReviewSettingCommand command, ISender sender)
     {
         ReviewSettingDto result = await sender.Send(command);
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<ReviewCountsDto>>> GetReviewCounts([FromBody] GetReviewCountsQuery query, ISender sender)
+    {
+        ReviewCountsDto result = await sender.Send(query);
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<ReviewDueSummaryDto>>> GetReviewDueSummary(ISender sender)
+    {
+        ReviewDueSummaryDto result = await sender.Send(new GetReviewDueSummaryQuery());
         return result.ToOk();
     }
 }
