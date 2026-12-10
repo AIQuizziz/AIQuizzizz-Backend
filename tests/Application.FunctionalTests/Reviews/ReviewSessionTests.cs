@@ -167,6 +167,25 @@ public class ReviewSessionTests : BaseTestFixture
     }
 
     [Test]
+    public async Task Session_SkipsLearningDueLaterAndScheduledDraftFlashcard()
+    {
+        SetUtcNow(Now);
+        Guid me = await RunAsUserWithPlanAsync();
+        QuestionSet set = await ReviewTestData.CreateSetAsync(me, 2);
+        List<Question> q = await QuestionsOf(set);
+        await ReviewTestData.AddReviewAsync(me, q[0].Id, ReviewState.Learning, Now.AddMinutes(10));
+        await ReviewTestData.AddReviewAsync(me, q[1].Id, ReviewState.Learning, Now.AddMinutes(30));
+        Question draft = await ReviewTestData.AddQuestionAsync(set, 2, QuestionType.LanguageFlashcard, "{\"v\":1,\"back\":{\"meanings\":[]}}");
+        await ReviewTestData.AddReviewAsync(me, draft.Id, ReviewState.Review, Now.AddDays(-1));
+
+        ReviewSessionDto session = await SetSession(set.Id);
+        ReviewCountsDto counts = await SendAsync(new GetReviewCountsQuery { QuestionSetIds = new List<Guid> { set.Id } });
+
+        session.Cards.Select(c => c.Question.Id).Should().Equal(q[0].Id);
+        counts.Sets.Single().Due.Should().Be(2);
+    }
+
+    [Test]
     public async Task Session_FlashcardIsQuizViewWithBack()
     {
         SetUtcNow(Now);

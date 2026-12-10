@@ -24,7 +24,7 @@ public static partial class ExtensionFolder
         }
     }
 
-    /// <summary>Đưa các bộ theo kỳ đã có của người dùng extension vào thư mục. Trả số bộ đã thêm; chạy lại trả 0.</summary>
+    /// <summary>Lần đầu (người dùng chưa từng có thư mục): đưa các bộ theo kỳ đã có vào thư mục. Trả số bộ đã thêm; chạy lại trả 0.</summary>
     public static async Task<int> BackfillAsync(IApplicationDbContext db, CancellationToken ct)
     {
         List<Guid> userIds = await db.ExtensionSettings.Select(s => s.UserId).Distinct().ToListAsync(ct);
@@ -42,12 +42,15 @@ public static partial class ExtensionFolder
                 continue;
             }
 
+            // Chỉ chạy một lần cho mỗi người: đã có thư mục (kể cả đã xoá) thì không đụng tới,
+            // để thư mục bị xoá hoặc bộ bị gỡ ra không quay lại sau mỗi lần khởi động
+            if (await HasFolderEverAsync(db, userId, ct))
+            {
+                continue;
+            }
+
             Guid folderId = await EnsureFolderAsync(db, userId, ct);
-            List<Guid> already = await db.FolderQuestionSets
-                .Where(x => x.FolderId == folderId)
-                .Select(x => x.QuestionSetId)
-                .ToListAsync(ct);
-            foreach (Guid setId in periodSets.Except(already))
+            foreach (Guid setId in periodSets)
             {
                 db.FolderQuestionSets.Add(new FolderQuestionSet { FolderId = folderId, QuestionSetId = setId });
                 added++;
@@ -57,6 +60,13 @@ public static partial class ExtensionFolder
         }
 
         return added;
+    }
+
+    private static Task<bool> HasFolderEverAsync(IApplicationDbContext db, Guid userId, CancellationToken ct)
+    {
+        string lowerName = Name.ToLower();
+        return db.FolderUsers.AnyAsync(x => x.UserId == userId && x.ShareMode == FolderShareMode.Owner
+                                            && x.Folder!.Name.ToLower() == lowerName, ct);
     }
 
     private static async Task<Guid> EnsureFolderAsync(IApplicationDbContext db, Guid userId, CancellationToken ct)

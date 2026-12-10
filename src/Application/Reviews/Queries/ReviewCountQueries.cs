@@ -88,12 +88,25 @@ internal static class ReviewCounting
     public static async Task<Dictionary<Guid, DueTally>> DueBySetAsync(IApplicationDbContext context,
         IQueryable<Question> scoped, Guid userId, DateTimeOffset dayEndUtc, CancellationToken ct)
     {
-        var rows = await context.UserQuestionReviews
+        var due = context.UserQuestionReviews
             .Where(r => r.UserId == userId && r.Due < dayEndUtc)
-            .Join(scoped, r => r.QuestionId, q => q.Id, (r, q) => new { SetId = q.QuestionSetId!.Value, r.State })
+            .Join(scoped, r => r.QuestionId, q => q.Id, (r, q) => new { SetId = q.QuestionSetId!.Value, r.State, q.Type, q.DataJson });
+
+        var rows = await due
+            .Where(x => x.Type != QuestionType.LanguageFlashcard)
             .GroupBy(x => new { x.SetId, IsReview = x.State == ReviewState.Review })
             .Select(g => new { g.Key.SetId, g.Key.IsReview, Count = g.Count() })
             .ToListAsync(ct);
+
+        // Thẻ từ vựng đã có lịch nhưng bị sửa thành nháp (xoá hết nghĩa): không đếm, như khi lấy phiên ôn
+        var flashcards = await due
+            .Where(x => x.Type == QuestionType.LanguageFlashcard)
+            .Select(x => new { x.SetId, x.State, x.Type, x.DataJson })
+            .ToListAsync(ct);
+        rows.AddRange(flashcards
+            .Where(x => ReviewService.IsPlayable(x.Type, x.DataJson))
+            .GroupBy(x => new { x.SetId, IsReview = x.State == ReviewState.Review })
+            .Select(g => new { g.Key.SetId, g.Key.IsReview, Count = g.Count() }));
 
         return rows.GroupBy(x => x.SetId).ToDictionary(
             g => g.Key,

@@ -80,6 +80,7 @@ public static class FsrsCardMapper
 public class GetReviewSessionQueryHandler : IRequestHandler<GetReviewSessionQuery, ReviewSessionDto>
 {
     public const int MaxCards = 50;
+    public static readonly TimeSpan LearnAhead = TimeSpan.FromMinutes(20);
 
     private readonly IApplicationDbContext _context;
     private readonly IUser _user;
@@ -167,8 +168,10 @@ public class GetReviewSessionQueryHandler : IRequestHandler<GetReviewSessionQuer
         IQueryable<UserQuestionReview> dueRows = _context.UserQuestionReviews
             .Where(r => r.UserId == userId && r.Due < day.EndUtc && scoped.Any(q => q.Id == r.QuestionId));
 
+        // Câu đang học: chỉ lấy câu đã tới hạn hoặc tới hạn trong khoảng học trước (như Anki), câu sau đó chờ phiên sau
+        DateTimeOffset learnAheadUntil = now.Add(LearnAhead);
         List<UserQuestionReview> learning = await dueRows
-            .Where(r => r.State != ReviewState.Review)
+            .Where(r => r.State != ReviewState.Review && r.Due <= learnAheadUntil)
             .OrderBy(r => r.Due).ThenBy(r => r.QuestionId)
             .Take(MaxCards)
             .AsNoTracking()
@@ -209,6 +212,12 @@ public class GetReviewSessionQueryHandler : IRequestHandler<GetReviewSessionQuer
                 .ToListAsync(cancellationToken))
             .GroupBy(q => q.QuestionSetId!.Value)
             .ToDictionary(g => g.Key, g => g.ToList());
+
+        // Thẻ từ vựng đã có lịch nhưng bị sửa thành nháp: bỏ khỏi phiên (chấm sẽ bị từ chối)
+        foreach (Guid id in questions.Values.Where(q => !ReviewService.IsPlayable(q.Type, q.DataJson)).Select(q => q.Id).ToList())
+        {
+            questions.Remove(id);
+        }
 
         List<ReviewCardDto> learningCards = learning.Where(r => questions.ContainsKey(r.QuestionId))
             .Select(r => ToCard(questions[r.QuestionId], r, pools, now)).ToList();

@@ -95,6 +95,22 @@ public class ExtensionFolderTests : BaseTestFixture
         (await ExtensionFolderLinks(me)).Select(x => x.QuestionSetId).Should().BeEquivalentTo(new[] { daily.Id, weekly.Id });
     }
 
+    [Test]
+    public async Task Backfill_DoesNotRecreateDeletedFolder()
+    {
+        SetUtcNow(Now);
+        Guid me = await RunAsDefaultUserAsync();
+        await AddSettings(me, ExtensionTargetMode.Daily);
+        await ReviewTestData.CreateSetAsync(me, 1, name: "Flashcards 2026-12-01");
+        (await RunBackfill()).Should().Be(1);
+        Folder folder = (await QueryListAsync<Folder>(q => q.Where(x => x.Name == ExtensionFolder.Name))).Single();
+        folder.IsDeleted = true;
+        await UpdateAsync(folder);
+
+        (await RunBackfill()).Should().Be(0);
+        (await QueryListAsync<Folder>(q => q.Where(x => x.Name == ExtensionFolder.Name && !x.IsDeleted))).Should().BeEmpty();
+    }
+
     private static async Task<int> RunBackfill()
     {
         using IServiceScope scope = CreateScope();
