@@ -186,6 +186,7 @@ public static class DependencyInjection
         services.AddScoped<IUserQuestionSetHistoryService, UserQuestionSetHistoryService>();
         services.AddScoped<IPlanService, PlanService>(); // FreeAccess: PlanSettings__FreeAccess=true
         services.AddScoped<CleanArchitectureBase.Application.Reviews.Services.IReviewService, CleanArchitectureBase.Application.Reviews.Services.ReviewService>();
+        services.AddSingleton(new CleanArchitectureBase.Application.Reviews.Fsrs.FsrsScheduler()); // FSRS-6, fuzz bật
         services.AddScoped<IClassService, ClassService>();
         services.AddScoped<ITestService, TestService>();
         services.AddScoped<IFolderTestService, FolderTestService>();

@@ -17,6 +17,7 @@ public class ReviewEndpoints : EndpointGroupBase
         group.MapPut(UpdateReviewSetting, "Settings");
         group.MapPost(GetReviewCounts, "Counts");
         group.MapGet(GetReviewDueSummary, "Due");
+        group.MapGet(GetReviewSession, "Session");
     }
 
     public async Task<Ok<ApiResponse<ReviewSettingDto>>> GetReviewSetting(ISender sender)
@@ -40,6 +41,13 @@ public class ReviewEndpoints : EndpointGroupBase
     public async Task<Ok<ApiResponse<ReviewDueSummaryDto>>> GetReviewDueSummary(ISender sender)
     {
         ReviewDueSummaryDto result = await sender.Send(new GetReviewDueSummaryQuery());
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<ReviewSessionDto>>> GetReviewSession(ISender sender,
+        [FromQuery] string? scope = null, [FromQuery] Guid? id = null)
+    {
+        ReviewSessionDto result = await sender.Send(new GetReviewSessionQuery { Scope = scope, Id = id });
         return result.ToOk();
     }
 }

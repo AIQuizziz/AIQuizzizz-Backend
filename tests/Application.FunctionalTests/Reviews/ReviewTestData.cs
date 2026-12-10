@@ -7,7 +7,7 @@ namespace CleanArchitectureBase.Application.Command.UnitTests.Reviews;
 public static class ReviewTestData
 {
     public const string MultipleChoiceJson =
-        "{\"MultipleChoice\":[{\"Id\":\"a\",\"Text\":\"A\",\"IsAnswer\":true},{\"Id\":\"b\",\"Text\":\"B\",\"IsAnswer\":false}]}";
+        "[{\"Id\":\"11111111-1111-1111-1111-111111111111\",\"Text\":\"A\",\"IsAnswer\":true},{\"Id\":\"22222222-2222-2222-2222-222222222222\",\"Text\":\"B\",\"IsAnswer\":false}]";
 
     public static async Task<QuestionSet> CreateSetAsync(Guid ownerId, int questionCount,
         QuestionSetVisibilityMode visibility = QuestionSetVisibilityMode.Private,
