@@ -19,6 +19,10 @@
         internal static CustomWebApplicationFactory _factory = null!;
         internal static IServiceScopeFactory _scopeFactory = null!;
         private static Guid? _userId;
+        internal static readonly CleanArchitectureBase.Application.Command.UnitTests.Fakes.MutableTimeProvider Clock = new();
+
+        /// <summary>Cố định "bây giờ" của TimeProvider trong app (ResetState đưa về giờ hệ thống)</summary>
+        public static void SetUtcNow(DateTimeOffset utcNow) => Clock.SetUtcNow(utcNow);
 
 
         [OneTimeSetUp]
@@ -289,6 +293,7 @@
             }
 
             _userId = null;
+            Clock.Reset();
         }
 
         public static async Task<TEntity?> FindAsync<TEntity>(params object[] keyValues)

@@ -42,5 +42,8 @@ public interface
     public DbSet<Media> Media { get; }
     public DbSet<UserViolation> UserViolations { get; }
     public DbSet<ExtensionSetting> ExtensionSettings { get; }
+    public DbSet<UserQuestionReview> UserQuestionReviews { get; }
+    public DbSet<ReviewLog> ReviewLogs { get; }
+    public DbSet<UserReviewSetting> UserReviewSettings { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
