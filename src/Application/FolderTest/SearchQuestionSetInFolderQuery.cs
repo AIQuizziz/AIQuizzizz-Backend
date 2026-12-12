@@ -23,6 +23,9 @@ public class SearchQuestionSetInFolderDto
 {
     public string? FolderName { get; set; }
     public PaginatedList<QuestionSetInFolderDto> QuestionSets { get; set; } = null!;
+    public List<FolderPathItemDto> Path { get; set; } = new();
+    public string? ShareMode { get; set; }
+    public List<SearchFolderTestDto> SubFolders { get; set; } = new();
 }
 
 [Authorize]
@@ -106,10 +109,21 @@ public class SearchQuestionSetInFolderQueryHandler : IRequestHandler<SearchQuest
 
         await _context.SaveChangesAsync(cancellationToken);
 
+        // Sau SaveChanges: đường dẫn bắt đầu theo dòng "hiện trong danh sách", gồm cả IsViewed vừa đặt
+        Guid userId = _user.UserId!.Value;
+        List<FolderPathItemDto> path = await FolderTree.GetVisiblePathAsync(_context, folderId, userId, cancellationToken);
+
+        List<SearchFolderTestDto> subFolders = await FolderListing.LoadAsync(_context,
+            _context.Folders.Where(f => !f.IsDeleted && f.ParentId == folderId), userId, null, cancellationToken);
+        await FolderListing.FillPathsAsync(_context, subFolders, userId, cancellationToken);
+
         return new SearchQuestionSetInFolderDto
         {
             FolderName = folderName,
-            QuestionSets = page
+            QuestionSets = page,
+            Path = path,
+            ShareMode = mode.Value.ToString(),
+            SubFolders = subFolders
         };
     }
 }

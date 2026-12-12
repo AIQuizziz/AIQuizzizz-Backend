@@ -133,7 +133,8 @@ public class FolderTestService : IFolderTestService
                              || _context.FolderClosures.Any(c => c.DescendantId == folderId && c.AncestorId == fu.FolderId)));
     }
 
-    private static FolderShareMode? Highest(List<FolderShareMode> modes)
+    /// <summary>Quyền cao nhất theo thứ tự Owner > Editable > ViewOnly; null nếu danh sách rỗng</summary>
+    internal static FolderShareMode? Highest(List<FolderShareMode> modes)
     {
         if (modes.Contains(FolderShareMode.Owner))
             return FolderShareMode.Owner;

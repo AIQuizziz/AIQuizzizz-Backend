@@ -63,13 +63,15 @@ public class Folder : EndpointGroupBase
     public async Task<Ok<ApiResponse<PaginatedList<SearchFolderTestDto>>>> SearchFolderTest(
         [FromQuery] string? folderName,
         [FromQuery] string? shareMode,
+        [FromQuery] Guid? parentId,
         ISender sender,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 5)
     {
         var rq = new SearchFolderQuery
         {
-            FolderName = folderName, PageNumber = pageNumber, PageSize = pageSize, ShareMode = shareMode
+            FolderName = folderName, PageNumber = pageNumber, PageSize = pageSize, ShareMode = shareMode,
+            ParentId = parentId
         };
         
         var result = await sender.Send(rq);
