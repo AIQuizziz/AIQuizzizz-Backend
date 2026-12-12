@@ -4,6 +4,10 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — Lệnh nhập danh sách từ
+- `dotnet CleanArchitectureBase.Web.dll import-wordlist <file.json> <userId>`: chạy một lần rồi thoát (không mở cổng HTTP), ghi thẳng vào database theo tài khoản `userId`. File có `folderPath` (ví dụ `["TOEIC", "Oxford 3000-5000"]`), `from`/`to`, `sourceUrl`/`sourceTitle` và `levels` (`name`, `words[{word, pos[]}]`).
+- Mỗi cấp thành một thư mục con chứa các bộ `LanguageFlashcard` riêng tư, ≤ 500 thẻ mỗi bộ, chia đều theo thứ tự chữ cái (`A1 · Phần 1`, `A1 · Phần 2`...). Thẻ tra từ điển (WiktAPI) + dịch như Extension; nghĩa đúng từ loại của danh sách được đưa lên trước; tra không được thì chỉ có bản dịch. Chạy lại được: thư mục/bộ/thẻ trùng thì bỏ qua.
+
 ### Added — Thư mục lồng nhiều cấp
 - **Dữ liệu** (migration `NestedFolders`): `Folders.ParentId` và bảng closure `FolderClosures (AncestorId, DescendantId, Depth)`; migration chèn dòng `(Id, Id, 0)` cho mọi thư mục đã có. Tối đa 100 cấp (`FOLDER_TOO_DEEP`).
 - **Quyền kế thừa**: quyền trên một thư mục = quyền cao nhất ở chính nó hoặc thư mục cha bất kỳ (Owner > Editable > ViewOnly). Xem bộ, ảnh/video của câu, ôn tập đều theo quyền kế thừa; chia sẻ ở thư mục cha đã xoá không còn cấp quyền. Dòng Owner chỉ ở thư mục gốc, chủ thư mục gốc là chủ cả cây.
