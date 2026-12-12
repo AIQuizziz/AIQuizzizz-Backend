@@ -1,6 +1,10 @@
+using CleanArchitectureBase.Application.Common.Exceptions;
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Extension;
 using CleanArchitectureBase.Application.FolderTest;
+using CleanArchitectureBase.Application.FolderTest.Dto;
+using CleanArchitectureBase.Application.QuestionSets.Queries;
+using CleanArchitectureBase.Domain.Constants;
 using CleanArchitectureBase.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using static CleanArchitectureBase.Application.Command.UnitTests.Testing;
@@ -113,6 +117,44 @@ public class ExtensionFolderTests : BaseTestFixture
         folders.Should().ContainSingle().Which.Id.Should().Be(extension.Id);
         (await QueryListAsync<FolderQuestionSet>(q => q.Where(x => x.FolderId == extension.Id)))
             .Select(x => x.QuestionSetId).Should().BeEquivalentTo(new[] { first.QuestionSetId, second.QuestionSetId });
+    }
+
+    [Test]
+    public async Task Capture_EditableSharee_CannotRedirectCapturesIntoTheirSubfolder()
+    {
+        SetUtcNow(Now);
+        Guid sharee = await RunAsUserAsync("ext-sharee@local", "Sa@1234", []);
+        Guid owner = await RunAsDefaultUserAsync();
+        await AddSettings(owner, ExtensionTargetMode.Daily);
+        Guid root = await SendAsync(new CreateFolderCommand { FolderName = "Chung" });
+        await SendAsync(new UpdateSharingInFolderCommand
+        {
+            FolderId = root,
+            SharingModels = new List<UpsertSharingModelDto>
+            {
+                new() { SharingUserId = sharee, ShareMode = "Editable" }
+            }
+        });
+
+        // Người được chia sẻ tạo thư mục con trùng tên trong cây của chủ (thư mục con thuộc chủ cây)
+        await RunAsUserAsync("ext-sharee@local", "Sa@1234", []);
+        Guid shareeFolder = await SendAsync(new CreateFolderCommand { FolderName = ExtensionFolder.Name, ParentId = root });
+
+        await RunAsDefaultUserAsync();
+        CaptureFlashcardResult result = await Capture("cat");
+
+        (await QueryListAsync<FolderQuestionSet>(q => q.Where(x => x.FolderId == shareeFolder))).Should().BeEmpty();
+        List<FolderQuestionSet> links = await QueryListAsync<FolderQuestionSet>(q => q.Where(x => x.QuestionSetId == result.QuestionSetId));
+        links.Should().ContainSingle().Which.FolderId.Should().NotBe(shareeFolder);
+        Folder landed = (await QueryListAsync<Folder>(q => q.Where(x => x.Id == links[0].FolderId))).Single();
+        landed.ParentId.Should().BeNull();
+        landed.CreatedBy.Should().Be(owner);
+
+        await RunAsUserAsync("ext-sharee@local", "Sa@1234", []);
+        FluentAssertions.Specialized.ExceptionAssertions<ErrorCodeException> ex = await FluentActions
+            .Invoking(() => SendAsync(new GetQuestionSetQuestionsQuery { QuestionSetId = result.QuestionSetId }))
+            .Should().ThrowAsync<ErrorCodeException>();
+        ex.Which.Errors.Should().ContainKey(ErrorCodes.COMMON_FORBIDDEN);
     }
 
     [Test]

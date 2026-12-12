@@ -140,7 +140,7 @@ public class SearchFolderQueryHandler : IRequestHandler<SearchFolderQuery, Pagin
 internal static class FolderListing
 {
     /// <summary>
-    /// Tải các thư mục (chưa gồm Path), gắn quyền hiệu lực của người dùng, lọc theo shareMode nếu có, sắp theo tên
+    /// Tải các thư mục (chưa gồm Path và ParentId: hai trường này chỉ do FillPathsAsync điền theo phần người dùng thấy), gắn quyền hiệu lực của người dùng, lọc theo shareMode nếu có, sắp theo tên
     /// </summary>
     public static async Task<List<SearchFolderTestDto>> LoadAsync(IApplicationDbContext db, IQueryable<Folder> folders,
         Guid userId, FolderShareMode? shareMode, CancellationToken ct)
@@ -151,7 +151,6 @@ internal static class FolderListing
                 FolderTestId = f.Id,
                 Name = f.Name,
                 CreateBy = f.CreatedByUser!.FullName,
-                ParentId = f.ParentId,
                 HasChildren = f.Children.Any(c => !c.IsDeleted)
             })
             .ToListAsync(ct);

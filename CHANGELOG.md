@@ -11,6 +11,10 @@
 - Xoá thư mục xoá mềm cả cây con (bộ câu hỏi không bị xoá). Tên thư mục chỉ không trùng giữa các thư mục cùng cha.
 - Ôn tập phạm vi thư mục và số đếm theo thư mục tính cả cây con (bộ trùng chỉ tính một lần). Thư mục `Flashcards (Extension)` được tìm ở mọi cấp sau khi bị chuyển.
 
+### Fixed — Thư mục lồng nhiều cấp
+- Thư mục `Flashcards (Extension)` chỉ nhận thư mục do chính chủ tạo (hoặc thư mục cũ không có người tạo): người được chia sẻ quyền Editable tạo thư mục con cùng tên trong cây của chủ không còn chuyển hướng được bộ thẻ riêng tư của chủ vào đó.
+- `GET .../Sharing` sắp dòng chia sẻ ổn định (quyền, trực tiếp trước kế thừa, tên, UserId); danh sách thư mục không còn lấy `parentId` thẳng từ DB, chỉ trả theo đường dẫn người dùng thấy.
+
 ### Added — Ôn tập ngắt quãng (FSRS)
 - **Dữ liệu** (migration `SpacedReview`): `UserQuestionReviews` (lịch ôn mỗi người × câu: trạng thái, bước, độ ổn định, độ khó, hạn), `ReviewLogs` (mỗi lần chấm, khoá `(UserId, ClientReviewId)` chống chấm trùng), `UserReviewSettings` (câu mới / ngày mặc định 20, lượt ôn / ngày 200, múi giờ mặc định `Asia/Ho_Chi_Minh`).
 - **Lập lịch FSRS-6** (`FsrsScheduler`, chuyển từ py-fsrs, khớp vector tham chiếu): bước học 1 phút, 10 phút; bước học lại 10 phút; độ nhớ mong muốn 0.9; khoảng tối đa 36500 ngày; có fuzz. Ngày ôn bắt đầu lúc 4 giờ sáng theo múi giờ người dùng.

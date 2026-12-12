@@ -83,7 +83,12 @@ public class GetSharingInFolderQueryHandler : IRequestHandler<GetSharingInFolder
                 .OrderBy(x => Rank(x.ShareMode))
                 .ThenBy(x => sourceById[x.FolderId].Depth)
                 .First())
+            // Quyền cao trước (Owner, Editable, ViewOnly); cùng quyền thì dòng trực tiếp trước dòng thừa hưởng,
+            // rồi theo tên và UserId để thứ tự không đổi giữa các lần gọi
             .OrderBy(x => Rank(x.ShareMode))
+            .ThenBy(x => sourceById[x.FolderId].Depth == 0 ? 0 : 1)
+            .ThenBy(x => x.User!.FullName, StringComparer.InvariantCultureIgnoreCase)
+            .ThenBy(x => x.UserId)
             .Select(x =>
             {
                 SourceFolder source = sourceById[x.FolderId];
