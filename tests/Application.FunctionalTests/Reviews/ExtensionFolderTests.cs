@@ -1,5 +1,6 @@
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Extension;
+using CleanArchitectureBase.Application.FolderTest;
 using CleanArchitectureBase.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using static CleanArchitectureBase.Application.Command.UnitTests.Testing;
@@ -75,6 +76,43 @@ public class ExtensionFolderTests : BaseTestFixture
         await Capture("cat");
 
         (await QueryListAsync<FolderUser>(q => q.Where(fu => fu.UserId == me))).Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task Capture_NewFolder_HasClosureSelfRow()
+    {
+        SetUtcNow(Now);
+        Guid me = await RunAsDefaultUserAsync();
+        await AddSettings(me, ExtensionTargetMode.Daily);
+
+        await Capture("cat");
+
+        Folder folder = (await QueryListAsync<Folder>(q => q.Where(x => x.Name == ExtensionFolder.Name))).Single();
+        folder.ParentId.Should().BeNull();
+        FolderClosure self = (await QueryListAsync<FolderClosure>(q => q.Where(c => c.DescendantId == folder.Id))).Single();
+        self.AncestorId.Should().Be(folder.Id);
+        self.Depth.Should().Be(0);
+    }
+
+    [Test]
+    public async Task ExtensionFolder_FoundAfterMovedIntoSubfolder()
+    {
+        SetUtcNow(Now);
+        Guid me = await RunAsDefaultUserAsync();
+        await AddSettings(me, ExtensionTargetMode.Daily);
+        CaptureFlashcardResult first = await Capture("cat");
+        Folder extension = (await QueryListAsync<Folder>(q => q.Where(x => x.Name == ExtensionFolder.Name))).Single();
+        Guid a = await SendAsync(new CreateFolderCommand { FolderName = "A" });
+        await SendAsync(new MoveFolderCommand { FolderId = extension.Id, ParentId = a });
+
+        SetUtcNow(Now.AddDays(1));
+        CaptureFlashcardResult second = await Capture("dog");
+
+        second.QuestionSetId.Should().NotBe(first.QuestionSetId);
+        List<Folder> folders = await QueryListAsync<Folder>(q => q.Where(x => x.Name == ExtensionFolder.Name));
+        folders.Should().ContainSingle().Which.Id.Should().Be(extension.Id);
+        (await QueryListAsync<FolderQuestionSet>(q => q.Where(x => x.FolderId == extension.Id)))
+            .Select(x => x.QuestionSetId).Should().BeEquivalentTo(new[] { first.QuestionSetId, second.QuestionSetId });
     }
 
     [Test]

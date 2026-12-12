@@ -1,4 +1,6 @@
 using CleanArchitectureBase.Application.Common.Exceptions;
+using CleanArchitectureBase.Application.FolderTest;
+using CleanArchitectureBase.Application.FolderTest.Dto;
 using CleanArchitectureBase.Application.Reviews.Queries;
 using CleanArchitectureBase.Domain.Constants;
 using CleanArchitectureBase.Domain.Entities;
@@ -109,6 +111,60 @@ public class ReviewSessionTests : BaseTestFixture
         session.Cards.Select(c => c.QuestionSetId).Should().Equal(first.Id, first.Id, second.Id, second.Id);
         session.Cards.Select(c => c.Question.Id).Should().OnlyHaveUniqueItems();
         session.Title.Should().Be("Thư mục");
+    }
+
+    [Test]
+    public async Task Session_FolderIncludesSubfolders_NoDuplicates()
+    {
+        SetUtcNow(Now);
+        Guid me = await RunAsUserWithPlanAsync();
+        QuestionSet x = await ReviewTestData.CreateSetAsync(me, 2, name: "X");
+        QuestionSet y = await ReviewTestData.CreateSetAsync(me, 2, name: "Y");
+        Guid a = await SendAsync(new CreateFolderCommand { FolderName = "A" });
+        Guid b = await SendAsync(new CreateFolderCommand { FolderName = "B", ParentId = a });
+        // Created do interceptor audit gán theo đồng hồ: X vào A trước, Y vào B sau, X vào B cuối
+        SetUtcNow(Now.AddDays(-3));
+        await AddAsync(new FolderQuestionSet { FolderId = a, QuestionSetId = x.Id });
+        SetUtcNow(Now.AddDays(-2));
+        await AddAsync(new FolderQuestionSet { FolderId = b, QuestionSetId = y.Id });
+        SetUtcNow(Now.AddDays(-1));
+        await AddAsync(new FolderQuestionSet { FolderId = b, QuestionSetId = x.Id });
+        SetUtcNow(Now);
+
+        ReviewSessionDto session = await SendAsync(new GetReviewSessionQuery { Scope = "Folder", Id = a });
+
+        // bộ ở chính A (Depth 0) lấy trước bộ ở thư mục con; X nằm ở cả hai chỉ tính một lần
+        session.Cards.Select(c => c.QuestionSetId).Should().Equal(x.Id, x.Id, y.Id, y.Id);
+        session.Cards.Select(c => c.Question.Id).Should().OnlyHaveUniqueItems();
+        session.Title.Should().Be("A");
+    }
+
+    [Test]
+    public async Task Session_FolderViaParentShare()
+    {
+        SetUtcNow(Now);
+        Guid memberId = await RunAsUserWithPlanAsync(email: "member-review@local");
+        Guid ownerId = await RunAsUserWithPlanAsync(email: "owner-review@local");
+        QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 2);
+        Guid a = await SendAsync(new CreateFolderCommand { FolderName = "A" });
+        Guid b = await SendAsync(new CreateFolderCommand { FolderName = "B", ParentId = a });
+        await AddAsync(new FolderQuestionSet { FolderId = b, QuestionSetId = set.Id });
+
+        await RunAsUserAsync("member-review@local", "Sa@1234", []);
+        await ShouldFailWith(() => SendAsync(new GetReviewSessionQuery { Scope = "Folder", Id = b }), ErrorCodes.FOLDER_NOT_FOUND);
+
+        await RunAsUserAsync("owner-review@local", "Sa@1234", []);
+        await SendAsync(new UpdateSharingInFolderCommand
+        {
+            FolderId = a,
+            SharingModels = new List<UpsertSharingModelDto> { new() { SharingUserId = memberId, ShareMode = "ViewOnly" } }
+        });
+
+        await RunAsUserAsync("member-review@local", "Sa@1234", []);
+        ReviewSessionDto session = await SendAsync(new GetReviewSessionQuery { Scope = "Folder", Id = b });
+
+        session.Cards.Should().HaveCount(2);
+        session.Title.Should().Be("B");
     }
 
     [Test]

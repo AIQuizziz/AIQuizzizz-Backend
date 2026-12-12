@@ -1,5 +1,6 @@
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Security;
+using CleanArchitectureBase.Application.FolderTest.Service;
 using CleanArchitectureBase.Application.Reviews.Services;
 using CleanArchitectureBase.Domain.Entities;
 
@@ -114,6 +115,39 @@ internal static class ReviewCounting
     }
 }
 
+/// <summary>Các bộ câu hỏi thuộc phạm vi ôn của một thư mục: mọi bộ trong thư mục và cây con chưa xoá của nó.</summary>
+internal static class FolderReviewScope
+{
+    /// <summary>
+    /// Với mỗi thư mục: id các bộ của cả cây con (thư mục chưa xoá), xếp theo (Depth trong closure, ngày thêm vào thư mục,
+    /// id bộ), bỏ trùng giữ lần đầu. Một lần truy vấn cho mọi thư mục; thư mục không có bộ nào thì danh sách rỗng.
+    /// </summary>
+    public static async Task<Dictionary<Guid, List<Guid>>> SetIdsBySubtreeAsync(IApplicationDbContext context,
+        IReadOnlyCollection<Guid> folderIds, CancellationToken ct)
+    {
+        List<Guid> ids = folderIds.Distinct().ToList();
+        var rows = await context.FolderClosures
+            .Where(c => ids.Contains(c.AncestorId) && !c.Descendant!.IsDeleted)
+            .Join(context.FolderQuestionSets, c => c.DescendantId, fqs => fqs.FolderId,
+                (c, fqs) => new { c.AncestorId, c.Depth, fqs.Created, fqs.QuestionSetId })
+            .ToListAsync(ct);
+
+        ILookup<Guid, (int Depth, DateTimeOffset Created, Guid QuestionSetId)> byFolder =
+            rows.ToLookup(x => x.AncestorId, x => (x.Depth, x.Created, x.QuestionSetId));
+        Dictionary<Guid, List<Guid>> result = new Dictionary<Guid, List<Guid>>();
+        foreach (Guid id in ids)
+        {
+            result[id] = byFolder[id]
+                .OrderBy(x => x.Depth).ThenBy(x => x.Created).ThenBy(x => x.QuestionSetId)
+                .Select(x => x.QuestionSetId)
+                .Distinct()
+                .ToList();
+        }
+
+        return result;
+    }
+}
+
 public class GetReviewCountsQueryHandler : IRequestHandler<GetReviewCountsQuery, ReviewCountsDto>
 {
     private readonly IApplicationDbContext _context;
@@ -137,18 +171,21 @@ public class GetReviewCountsQueryHandler : IRequestHandler<GetReviewCountsQuery,
 
         ReviewDayState day = await _reviewService.GetDayStateAsync(userId, _time.GetUtcNow(), cancellationToken);
 
-        // Chỉ thư mục mình là thành viên; mỗi bộ tính một lần trong thư mục
-        List<Guid> memberFolderIds = await _context.FolderUsers
-            .Where(fu => fu.UserId == userId && folderIds.Contains(fu.FolderId) && fu.Folder != null && !fu.Folder.IsDeleted)
-            .Select(fu => fu.FolderId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        var folderSets = await _context.FolderQuestionSets
-            .Where(fqs => memberFolderIds.Contains(fqs.FolderId))
-            .Select(fqs => new { fqs.FolderId, fqs.QuestionSetId })
-            .ToListAsync(cancellationToken);
+        // Chỉ thư mục mình có quyền hiệu lực (trực tiếp hoặc kế thừa từ tổ tiên); mỗi bộ tính một lần trong cây con
+        List<Guid> liveFolderIds = folderIds.Count == 0
+            ? new List<Guid>()
+            : await _context.Folders
+                .Where(f => folderIds.Contains(f.Id) && !f.IsDeleted)
+                .Select(f => f.Id)
+                .ToListAsync(cancellationToken);
+        Dictionary<Guid, FolderShareMode> modes = await FolderTree.GetEffectiveShareModesAsync(
+            _context, liveFolderIds, userId, cancellationToken);
+        List<Guid> memberFolderIds = liveFolderIds.Where(modes.ContainsKey).ToList();
+        Dictionary<Guid, List<Guid>> folderSets = memberFolderIds.Count == 0
+            ? new Dictionary<Guid, List<Guid>>()
+            : await FolderReviewScope.SetIdsBySubtreeAsync(_context, memberFolderIds, cancellationToken);
 
-        List<Guid> allSetIds = setIds.Union(folderSets.Select(x => x.QuestionSetId)).ToList();
+        List<Guid> allSetIds = setIds.Union(folderSets.Values.SelectMany(x => x)).ToList();
         IQueryable<Question> scoped = (await _reviewService.ReviewableQuestionsAsync(userId, cancellationToken))
             .Where(q => allSetIds.Contains(q.QuestionSetId!.Value));
 
@@ -169,7 +206,7 @@ public class GetReviewCountsQueryHandler : IRequestHandler<GetReviewCountsQuery,
 
         foreach (Guid folderId in memberFolderIds)
         {
-            List<Guid> ids = folderSets.Where(x => x.FolderId == folderId).Select(x => x.QuestionSetId).Distinct().ToList();
+            List<Guid> ids = folderSets[folderId];
             int newTotal = ids.Sum(id => unstarted.GetValueOrDefault(id));
             DueTally total = new DueTally(
                 ids.Sum(id => due.GetValueOrDefault(id)?.Learning ?? 0),

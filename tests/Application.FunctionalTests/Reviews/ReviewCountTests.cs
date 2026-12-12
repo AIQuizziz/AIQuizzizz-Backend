@@ -1,4 +1,6 @@
+using CleanArchitectureBase.Application.FolderTest;
 using CleanArchitectureBase.Application.Reviews.Queries;
+using CleanArchitectureBase.Application.FolderTest.Dto;
 using CleanArchitectureBase.Domain.Entities;
 using static CleanArchitectureBase.Application.Command.UnitTests.Testing;
 
@@ -139,6 +141,56 @@ public class ReviewCountTests : BaseTestFixture
         folderCount.New.Should().Be(4);
         folderCount.Due.Should().Be(1);
         result.Sets.Single().New.Should().Be(2);
+    }
+
+    [Test]
+    public async Task Counts_FolderIncludesSubtree()
+    {
+        SetUtcNow(Now);
+        Guid me = await RunAsUserWithPlanAsync();
+        QuestionSet x = await ReviewTestData.CreateSetAsync(me, 2, name: "X");
+        QuestionSet y = await ReviewTestData.CreateSetAsync(me, 3, name: "Y");
+        Guid a = await SendAsync(new CreateFolderCommand { FolderName = "A" });
+        Guid b = await SendAsync(new CreateFolderCommand { FolderName = "B", ParentId = a });
+        Guid c = await SendAsync(new CreateFolderCommand { FolderName = "C", ParentId = b });
+        await AddAsync(new FolderQuestionSet { FolderId = a, QuestionSetId = x.Id });
+        await AddAsync(new FolderQuestionSet { FolderId = b, QuestionSetId = y.Id });
+        await AddAsync(new FolderQuestionSet { FolderId = b, QuestionSetId = x.Id });
+        List<Question> yq = await QuestionsOf(y);
+        await ReviewTestData.AddReviewAsync(me, yq[0].Id, ReviewState.Review, Now.AddDays(-1));
+
+        ReviewCountsDto result = await SendAsync(new GetReviewCountsQuery { FolderIds = new List<Guid> { a, b, c } });
+
+        // X (2 câu) tính một lần dù nằm ở cả A và B; Y có 3 câu, 1 câu đã có lịch
+        result.Folders.Single(f => f.Id == a).New.Should().Be(4);
+        result.Folders.Single(f => f.Id == a).Due.Should().Be(1);
+        result.Folders.Single(f => f.Id == b).New.Should().Be(4);
+        result.Folders.Single(f => f.Id == c).New.Should().Be(0);
+        result.Folders.Single(f => f.Id == c).Due.Should().Be(0);
+    }
+
+    [Test]
+    public async Task Counts_FolderViaParentShare_SkipsFolderWithoutAccess()
+    {
+        SetUtcNow(Now);
+        Guid memberId = await RunAsUserWithPlanAsync(email: "member-count@local");
+        Guid ownerId = await RunAsUserWithPlanAsync(email: "owner-count@local");
+        QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 2);
+        Guid a = await SendAsync(new CreateFolderCommand { FolderName = "A" });
+        Guid b = await SendAsync(new CreateFolderCommand { FolderName = "B", ParentId = a });
+        await AddAsync(new FolderQuestionSet { FolderId = b, QuestionSetId = set.Id });
+        await SendAsync(new UpdateSharingInFolderCommand
+        {
+            FolderId = b,
+            SharingModels = new List<UpsertSharingModelDto> { new() { SharingUserId = memberId, ShareMode = "ViewOnly" } }
+        });
+
+        await RunAsUserAsync("member-count@local", "Sa@1234", []);
+        ReviewCountsDto result = await SendAsync(new GetReviewCountsQuery { FolderIds = new List<Guid> { a, b } });
+
+        // chỉ được chia sẻ B: A không có quyền nên bỏ qua
+        result.Folders.Should().ContainSingle().Which.Id.Should().Be(b);
+        result.Folders.Single().New.Should().Be(2);
     }
 
     [Test]
