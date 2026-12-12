@@ -93,7 +93,8 @@ public class QuestionSetService : IQuestionSetService
         hasShareAccess = await _context.FolderQuestionSets
             .AnyAsync(fqs => fqs.QuestionSetId == questionSet.Id
                              && fqs.Folder != null && !fqs.Folder.IsDeleted
-                             && fqs.Folder.AncestorLinks.Any(c => c.Ancestor!.FolderUsers.Any(u => u.UserId == viewerId)));
+                             && fqs.Folder.AncestorLinks.Any(c => !c.Ancestor!.IsDeleted
+                                                                  && c.Ancestor.FolderUsers.Any(u => u.UserId == viewerId)));
 
         if (hasShareAccess)
             return true;

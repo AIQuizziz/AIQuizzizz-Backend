@@ -120,15 +120,17 @@ public class FolderTestService : IFolderTestService
     }
 
     /// <summary>
-    /// Các dòng FolderUser ở thư mục hoặc tổ tiên của nó (closure DescendantId == folderId). Chính thư mục được tính cả
+    /// Các dòng FolderUser ở thư mục hoặc tổ tiên chưa xoá của nó (closure DescendantId == folderId). Chính thư mục được tính cả
     /// khi thiếu dòng closure (folderId, folderId, 0).
     /// </summary>
     private IQueryable<FolderUser> AncestorOrSelfRows(Guid folderId)
     {
-        // fu.FolderId == folderId: phòng thư mục thiếu dòng closure của chính nó (dữ liệu production đã được migration NestedFolders bù)
+        // fu.FolderId == folderId: phòng thư mục thiếu dòng closure của chính nó (dữ liệu production đã được migration NestedFolders bù).
+        // Dòng ở thư mục đã xoá không cho quyền gì (xoá luôn đánh dấu cả cây con, đây là chặn thêm khi dữ liệu lệch)
         return _context.FolderUsers
-            .Where(fu => fu.FolderId == folderId
-                         || _context.FolderClosures.Any(c => c.DescendantId == folderId && c.AncestorId == fu.FolderId));
+            .Where(fu => !fu.Folder!.IsDeleted
+                         && (fu.FolderId == folderId
+                             || _context.FolderClosures.Any(c => c.DescendantId == folderId && c.AncestorId == fu.FolderId)));
     }
 
     private static FolderShareMode? Highest(List<FolderShareMode> modes)

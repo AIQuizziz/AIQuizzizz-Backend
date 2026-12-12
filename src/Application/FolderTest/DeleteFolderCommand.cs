@@ -3,6 +3,7 @@ using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Security;
 using CleanArchitectureBase.Application.FolderTest.Service;
 using CleanArchitectureBase.Domain.Constants;
+using CleanArchitectureBase.Domain.Entities;
 
 namespace CleanArchitectureBase.Application.FolderTest;
 
@@ -44,8 +45,15 @@ public class DeleteFolderCommandHandler : IRequestHandler<DeleteFolderCommand, G
             throw new ErrorCodeException(ErrorCodes.USER_NOT_HAVE_PERMISSION_IN_FOLDER,
                 "User không có quyền xóa folder");
         
+        // Xoá mềm cả cây con; bộ câu hỏi trong các thư mục không bị xoá
+        List<Guid> subtreeIds = await FolderTree.GetSubtreeIdsAsync(_context, folder.Id, cancellationToken);
+        List<Folder> subtree = await _context.Folders
+            .Where(f => subtreeIds.Contains(f.Id) && !f.IsDeleted)
+            .ToListAsync(cancellationToken);
+        foreach (Folder item in subtree)
+            item.IsDeleted = true;
         folder.IsDeleted = true;
-        
+
         await _context.SaveChangesAsync(cancellationToken);
         
         return folder.Id;

@@ -192,14 +192,34 @@ public class NestedFolderAccessTests : BaseTestFixture
         await AsMemberAsync();
         (await ViewSetAsync(t.SetId)).Should().HaveCount(2);
 
-        // Task 4 mới có xoá cả cây: tự đánh dấu xoá A, B, C
-        foreach (Guid id in new[] { t.A, t.B, t.C })
-        {
-            Folder folder = (await FindAsync<Folder>(id))!;
-            folder.IsDeleted = true;
-            await UpdateAsync(folder);
-        }
+        // Xoá A là xoá cả B, C
+        await AsOwnerAsync();
+        await SendAsync(new DeleteFolderCommand { FolderId = t.A });
 
+        await AsMemberAsync();
+        await ShouldFailWith(() => ViewSetAsync(t.SetId), ErrorCodes.COMMON_FORBIDDEN);
+        await ShouldFailWith(() => SendAsync(new GetReviewSessionQuery { Scope = "Set", Id = t.SetId }),
+            ErrorCodes.COMMON_FORBIDDEN);
+    }
+
+    [Test]
+    public async Task ShareOnDeletedAncestor_GrantsNothing()
+    {
+        Tree t = await BuildTreeAsync();
+        await ShareAsync(t.A, t.MemberId, "ViewOnly");
+
+        await AsMemberAsync();
+        (await ViewSetAsync(t.SetId)).Should().HaveCount(2);
+
+        // Chỉ A bị đánh dấu xoá (dữ liệu lệch: B, C còn sống): dòng chia sẻ ở A không còn cho quyền gì
+        Folder folderA = (await FindAsync<Folder>(t.A))!;
+        folderA.IsDeleted = true;
+        await UpdateAsync(folderA);
+
+        (await EffectiveModeAsync(t.C, t.MemberId)).Should().BeNull();
+        (await EffectiveModeAsync(t.C, t.OwnerId)).Should().BeNull();
+        await ShouldFailWith(() => SendAsync(new SearchQuestionSetInFolderQuery { FolderId = t.C }),
+            ErrorCodes.USER_NOT_HAVE_PERMISSION_IN_FOLDER);
         await ShouldFailWith(() => ViewSetAsync(t.SetId), ErrorCodes.COMMON_FORBIDDEN);
         await ShouldFailWith(() => SendAsync(new GetReviewSessionQuery { Scope = "Set", Id = t.SetId }),
             ErrorCodes.COMMON_FORBIDDEN);

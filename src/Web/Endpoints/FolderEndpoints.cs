@@ -20,6 +20,7 @@ public class Folder : EndpointGroupBase
         group.MapDelete(DeleteFolder, "/{FolderId}/");
         group.MapDelete(RemoveQuestionSetInFolder, "/{FolderId}/QuestionSet/{QuestionSetId}");
         group.MapPatch(UpdateSharingInFolder, "/{FolderId}/Sharing");
+        group.MapPatch(MoveFolder, "/{FolderId}/Parent");
 
         app.MapGroup(this)
             .MapPatch("/{FolderId}", UpdateFolder);
@@ -118,6 +119,17 @@ public class Folder : EndpointGroupBase
     {
         rq.FolderId = folderId;
         var result = await sender.Send(rq);
+        return result.ToOk();
+    }
+
+    /// <summary>Chuyển thư mục vào thư mục khác; body { "parentId": null } để đưa ra gốc</summary>
+    public async Task<Ok<ApiResponse<Guid>>> MoveFolder(
+        [FromRoute] Guid folderId,
+        [FromBody] MoveFolderCommand rq,
+        ISender sender)
+    {
+        rq.FolderId = folderId;
+        Guid result = await sender.Send(rq);
         return result.ToOk();
     }
 
