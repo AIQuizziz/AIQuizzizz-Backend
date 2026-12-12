@@ -67,7 +67,8 @@ public static partial class ExtensionFolder
     /// Thư mục extension nằm ở mọi cấp trong cây người dùng làm chủ (dòng Owner chỉ ở gốc), nhiều cái thì lấy cái tạo sớm nhất.
     /// Chỉ nhận thư mục do chính người dùng tạo, hoặc thư mục cũ không có người tạo (BackfillAsync chạy lúc khởi động, không có
     /// người dùng hiện tại nên CreatedBy là null). Người được chia sẻ quyền Editable cũng tạo được thư mục con cùng tên
-    /// trong cây của chủ, nên không được nhận thư mục do người khác tạo: bộ thẻ riêng tư sẽ rơi vào chỗ họ xem được.
+    /// trong cây của chủ, nên không được nhận thư mục do người khác tạo hoặc người khác sửa lần cuối (đổi tên): bộ thẻ riêng
+    /// tư sẽ rơi vào chỗ họ xem được.
     /// </summary>
     private static IQueryable<Folder> OwnedExtensionFolders(IApplicationDbContext db, Guid userId)
     {
@@ -75,6 +76,8 @@ public static partial class ExtensionFolder
         return db.Folders
             .Where(f => f.Name.ToLower() == lowerName
                         && (f.CreatedBy == userId || f.CreatedBy == null)
+                        // người Editable đổi tên một thư mục của chủ thành tên này cũng không được nhận
+                        && (f.LastModifiedBy == userId || f.LastModifiedBy == null)
                         && f.AncestorLinks.Any(c => c.Ancestor!.FolderUsers
                             .Any(fu => fu.UserId == userId && fu.ShareMode == FolderShareMode.Owner)));
     }

@@ -158,6 +158,36 @@ public class ExtensionFolderTests : BaseTestFixture
     }
 
     [Test]
+    public async Task Capture_EditableSharee_CannotRenameOwnerFolderIntoExtensionFolder()
+    {
+        SetUtcNow(Now);
+        Guid sharee = await RunAsUserAsync("ext-sharee2@local", "Sa@1234", []);
+        Guid owner = await RunAsDefaultUserAsync();
+        await AddSettings(owner, ExtensionTargetMode.Daily);
+        Guid root = await SendAsync(new CreateFolderCommand { FolderName = "Chung" });
+        Guid ownerChild = await SendAsync(new CreateFolderCommand { FolderName = "Ghi chú", ParentId = root });
+        await SendAsync(new UpdateSharingInFolderCommand
+        {
+            FolderId = root,
+            SharingModels = new List<UpsertSharingModelDto>
+            {
+                new() { SharingUserId = sharee, ShareMode = "Editable" }
+            }
+        });
+
+        // Người được chia sẻ đổi tên thư mục con do chủ tạo (CreatedBy vẫn là chủ) thành tên thư mục extension
+        await RunAsUserAsync("ext-sharee2@local", "Sa@1234", []);
+        await SendAsync(new UpdateFolderCommand { FolderId = ownerChild, Name = ExtensionFolder.Name });
+
+        await RunAsDefaultUserAsync();
+        CaptureFlashcardResult result = await Capture("cat");
+
+        (await QueryListAsync<FolderQuestionSet>(q => q.Where(x => x.FolderId == ownerChild))).Should().BeEmpty();
+        List<FolderQuestionSet> links = await QueryListAsync<FolderQuestionSet>(q => q.Where(x => x.QuestionSetId == result.QuestionSetId));
+        links.Should().ContainSingle().Which.FolderId.Should().NotBe(ownerChild);
+    }
+
+    [Test]
     public async Task Backfill_IsIdempotent()
     {
         SetUtcNow(Now);
