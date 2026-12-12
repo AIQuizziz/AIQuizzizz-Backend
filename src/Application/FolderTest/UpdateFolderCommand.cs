@@ -52,22 +52,13 @@ public class UpdateFolderCommandHandler : IRequestHandler<UpdateFolderCommand, G
             throw new ErrorCodeException(ErrorCodes.USER_NOT_HAVE_PERMISSION_IN_FOLDER,
                 "User không có quyền edit folder");
         
-        var newName = rq.Name.Trim();
+        string newName = rq.Name.Trim();
 
-        // Không cho trùng tên (không phân biệt hoa thường) với folder khác của cùng chủ sở hữu (loại trừ chính nó)
-        var ownerId = await _context.FolderUsers
-            .Where(x => x.FolderId == folder.Id && x.ShareMode == FolderShareMode.Owner)
-            .Select(x => x.UserId)
-            .FirstOrDefaultAsync(cancellationToken);
-        var lowerName = newName.ToLower();
-        var duplicated = await _context.FolderUsers
-            .AnyAsync(x => x.UserId == ownerId
-                           && x.ShareMode == FolderShareMode.Owner
-                           && x.FolderId != folder.Id
-                           && x.Folder != null
-                           && !x.Folder.IsDeleted
-                           && x.Folder.Name.ToLower() == lowerName, cancellationToken);
-        if (duplicated)
+        // Không cho trùng tên (không phân biệt hoa thường) với thư mục anh em (loại trừ chính nó);
+        // thư mục gốc so với các gốc của chủ cây (không có chủ thì Guid.Empty, không trùng với gốc nào)
+        Guid ownerId = await _folderTestService.GetTreeOwnerIdAsync(folder.Id, cancellationToken) ?? Guid.Empty;
+        if (await _folderTestService.SiblingNameExistsAsync(folder.ParentId, ownerId, newName, folder.Id,
+                cancellationToken))
             throw new ErrorCodeException(ErrorCodes.FOLDER_ALREADY_EXISTS, "Folder đã tồn tại");
 
         folder.Name = newName;
