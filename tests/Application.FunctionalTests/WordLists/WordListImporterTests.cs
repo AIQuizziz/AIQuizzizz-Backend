@@ -1,0 +1,157 @@
+using System.Text.Json;
+using CleanArchitectureBase.Application.Common.Interfaces;
+using CleanArchitectureBase.Application.WordLists;
+using CleanArchitectureBase.Domain.Entities;
+using CleanArchitectureBase.Domain.Enums;
+using Microsoft.Extensions.DependencyInjection;
+using static CleanArchitectureBase.Application.Command.UnitTests.Testing;
+
+namespace CleanArchitectureBase.Application.Command.UnitTests.WordLists;
+
+public class WordListImporterTests : BaseTestFixture
+{
+    private sealed class FakeDictionary : IDictionaryLookupService
+    {
+        public string Provider => "fake";
+        public int Calls;
+
+        public Task<DictionaryLookupResult> LookupAsync(string word, string lang, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref Calls);
+            if (word.StartsWith("zz")) return Task.FromResult(DictionaryLookupResult.NotFound);
+            return Task.FromResult(DictionaryLookupResult.Found(new DictionaryEntry
+            {
+                Phonetic = $"/{word}/",
+                AudioUrl = $"https://example.org/{word}.ogg",
+                Meanings = new List<QFlashcardMeaning>
+                {
+                    new() { Pos = "noun", Definition = $"{word} as noun" },
+                    new() { Pos = "verb", Definition = $"{word} as verb" }
+                }
+            }));
+        }
+    }
+
+    private sealed class FakeTranslator : ITranslationService
+    {
+        public Task<string?> TranslateAsync(string text, string fromLang, string toLang, CancellationToken cancellationToken = default) =>
+            Task.FromResult<string?>($"vi:{text}");
+    }
+
+    private static List<WordListWord> Words(int count, string prefix = "w", params string[] pos) =>
+        Enumerable.Range(0, count).Select(i => new WordListWord { Word = $"{prefix}{i:D4}", Pos = pos.ToList() }).ToList();
+
+    private static WordListImportFile File(params WordListLevel[] levels) => new()
+    {
+        FolderPath = new List<string> { "TOEIC", "Oxford 3000-5000" },
+        SourceUrl = "https://example.org/list",
+        SourceTitle = "Oxford 3000/5000",
+        Levels = levels.ToList()
+    };
+
+    private static async Task<WordListImportReport> Run(Guid userId, WordListImportFile file, FakeDictionary? dictionary = null)
+    {
+        using IServiceScope scope = CreateScope();
+        IApplicationDbContext db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        WordListImporter importer = new(db, dictionary ?? new FakeDictionary(), new FakeTranslator());
+        return await importer.RunAsync(userId, file, null, CancellationToken.None);
+    }
+
+    [Test]
+    public void SplitEvenly_UsesFewestEqualParts()
+    {
+        WordListImporter.SplitEvenly(Words(1429), 500).Select(p => p.Count).Should().Equal(477, 476, 476);
+        WordListImporter.SplitEvenly(Words(500), 500).Select(p => p.Count).Should().Equal(500);
+        WordListImporter.SplitEvenly(Words(0), 500).Should().BeEmpty();
+    }
+
+    [Test]
+    public void SplitEvenly_MergesDuplicateWordsAndPos()
+    {
+        List<WordListWord> words = new()
+        {
+            new() { Word = "light", Pos = new() { "noun" } },
+            new() { Word = "Light ", Pos = new() { "verb" } },
+            new() { Word = "able", Pos = new() { "adjective" } }
+        };
+        List<WordListWord> part = WordListImporter.SplitEvenly(words, 500).Single();
+        part.Select(w => w.Word).Should().Equal("able", "light");
+        part[1].Pos.Should().Equal("noun", "verb");
+    }
+
+    [Test]
+    public void PreferListedPos_MovesListedPosFirst()
+    {
+        List<QFlashcardMeaning> meanings = new() { new() { Pos = "noun", Definition = "n" }, new() { Pos = "verb", Definition = "v" } };
+        WordListImporter.PreferListedPos(meanings, new() { "modal verb" }).Select(m => m.Pos).Should().Equal("verb", "noun");
+        WordListImporter.PreferListedPos(meanings, new() { "exclamation" }).Select(m => m.Pos).Should().Equal("noun", "verb");
+    }
+
+    [Test]
+    public async Task Run_BuildsTreeSplitSetsAndCards()
+    {
+        Guid me = await RunAsDefaultUserAsync();
+        WordListImportFile file = File(
+            new WordListLevel { Name = "A1", Words = Words(501, "w", "verb") },
+            new WordListLevel { Name = "A2", Words = Words(3, "zz", "adverb") });
+
+        WordListImportReport report = await Run(me, file);
+
+        report.FoldersCreated.Should().Be(4);
+        report.SetsCreated.Should().Be(3);
+        report.CardsAdded.Should().Be(504);
+        report.LookupNotFound.Should().Be(3);
+
+        List<Folder> folders = await QueryListAsync<Folder>(q => q.Where(f => !f.IsDeleted));
+        Folder root = folders.Single(f => f.Name == "TOEIC");
+        root.ParentId.Should().BeNull();
+        Folder oxford = folders.Single(f => f.Name == "Oxford 3000-5000");
+        oxford.ParentId.Should().Be(root.Id);
+        folders.Single(f => f.Name == "A1").ParentId.Should().Be(oxford.Id);
+        (await QueryListAsync<FolderUser>(q => q.Where(fu => fu.UserId == me && fu.ShareMode == FolderShareMode.Owner)))
+            .Select(fu => fu.FolderId).Should().Equal(root.Id);
+        (await QueryListAsync<FolderClosure>(q => q.Where(c => c.AncestorId == root.Id))).Should().HaveCount(4);
+
+        List<QuestionSet> sets = await QueryListAsync<QuestionSet>(q => q.Where(s => !s.IsDeleted));
+        sets.Select(s => s.Name).Should().BeEquivalentTo("A1 · Phần 1", "A1 · Phần 2", "A2");
+        sets.Should().OnlyContain(s => s.VisibilityMode == QuestionSetVisibilityMode.Private && s.Kind == QuestionSetKind.Quiz);
+        sets.Single(s => s.Name == "A1 · Phần 1").QuestionCount.Should().Be(251);
+        sets.Single(s => s.Name == "A1 · Phần 1").CreatedBy.Should().Be(me);
+
+        List<Question> questions = await QueryListAsync<Question>(q => q.Where(x => !x.IsDeleted));
+        questions.Should().OnlyContain(x => x.Type == QuestionType.LanguageFlashcard);
+        QTypeLanguageFlashcard found = JsonSerializer.Deserialize<QTypeLanguageFlashcard>(questions.Single(x => x.QuestionText == "w0000").DataJson!)!;
+        found.Back.Phonetic.Should().Be("/w0000/");
+        found.Back.AudioUrl.Should().Be("https://example.org/w0000.ogg");
+        found.Back.Meanings.Select(m => m.Pos).Should().Equal("verb", "noun");
+        found.Back.Meanings[0].Translation.Should().Be("vi:w0000");
+        found.Lang!.To.Should().Be("vi");
+        found.Source!.Url.Should().Be("https://example.org/list");
+        found.Lookup!.Status.Should().Be("found");
+
+        QTypeLanguageFlashcard missing = JsonSerializer.Deserialize<QTypeLanguageFlashcard>(questions.Single(x => x.QuestionText == "zz0000").DataJson!)!;
+        missing.Back.Meanings.Should().ContainSingle();
+        missing.Back.Meanings[0].Pos.Should().Be("adv");
+        missing.Back.Meanings[0].Translation.Should().Be("vi:zz0000");
+        missing.Lookup!.Status.Should().Be("not_found");
+    }
+
+    [Test]
+    public async Task Run_Twice_IsIdempotent()
+    {
+        Guid me = await RunAsDefaultUserAsync();
+        WordListImportFile file = File(new WordListLevel { Name = "B1", Words = Words(10) });
+        await Run(me, file);
+
+        FakeDictionary second = new();
+        WordListImportReport report = await Run(me, file, second);
+
+        report.FoldersCreated.Should().Be(0);
+        report.SetsCreated.Should().Be(0);
+        report.CardsAdded.Should().Be(0);
+        report.CardsSkipped.Should().Be(10);
+        second.Calls.Should().Be(0);
+        (await CountAsync<Question>()).Should().Be(10);
+        (await CountAsync<Folder>()).Should().Be(3);
+    }
+}
