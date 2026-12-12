@@ -105,6 +105,21 @@ public class NestedFolderListTests : BaseTestFixture
     }
 
     [Test]
+    public async Task Children_RequiresAccessToParent_NotJustToChild()
+    {
+        Tree t = await BuildTreeAsync();
+        await ShareAsync(t.B, t.MemberId, "Editable");
+
+        await AsMemberAsync();
+        await OpenAsync(t.B);
+        FluentAssertions.Specialized.ExceptionAssertions<ErrorCodeException> ex =
+            await FluentActions.Invoking(() => ListAsync(parentId: t.A)).Should().ThrowAsync<ErrorCodeException>();
+        ex.Which.Errors.Should().ContainKey(ErrorCodes.USER_NOT_HAVE_PERMISSION_IN_FOLDER);
+
+        (await ListAsync(parentId: t.B)).Items.Should().ContainSingle(x => x.FolderTestId == t.C && x.ParentId == t.B);
+    }
+
+    [Test]
     public async Task SharedChildOnly_AppearsAsRoot()
     {
         Tree t = await BuildTreeAsync();
@@ -119,6 +134,8 @@ public class NestedFolderListTests : BaseTestFixture
         b.FolderTestId.Should().Be(t.B);
         b.ShareMode.Should().Be("ViewOnly");
         PathIds(b.Path).Should().Equal(t.B);
+        // Không lộ id của A (cha ngoài phần M thấy)
+        b.ParentId.Should().BeNull();
     }
 
     [Test]
@@ -135,6 +152,7 @@ public class NestedFolderListTests : BaseTestFixture
         SearchFolderTestDto b = (await ListAsync()).Items.Should().ContainSingle().Subject;
         b.FolderTestId.Should().Be(t.B);
         PathIds(b.Path).Should().Equal(t.B);
+        b.ParentId.Should().BeNull();
 
         await OpenAsync(t.A);
 
@@ -181,6 +199,13 @@ public class NestedFolderListTests : BaseTestFixture
         SearchFolderTestDto forMember = (await ListAsync(name: "writ")).Items.Should().ContainSingle().Subject;
         forMember.FolderTestId.Should().Be(t.C);
         PathIds(forMember.Path).Should().Equal(t.B, t.C);
+        forMember.ParentId.Should().Be(t.B);
+
+        // Kết quả là đỉnh đường dẫn của thành viên: không lộ id của English (cha ngoài phần thấy được)
+        SearchFolderTestDto ielts = (await ListAsync(name: "ielts")).Items.Should().ContainSingle().Subject;
+        ielts.FolderTestId.Should().Be(t.B);
+        PathIds(ielts.Path).Should().Equal(t.B);
+        ielts.ParentId.Should().BeNull();
     }
 
     [Test]

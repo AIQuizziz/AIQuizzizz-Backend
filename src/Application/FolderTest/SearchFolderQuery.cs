@@ -170,7 +170,10 @@ internal static class FolderListing
             .ToList();
     }
 
-    /// <summary>Điền Path (đường dẫn người dùng thấy được) cho các phần tử</summary>
+    /// <summary>
+    /// Điền Path (đường dẫn người dùng thấy được) cho các phần tử, và đặt lại ParentId theo Path: cha chỉ được trả khi nằm
+    /// trong phần người dùng thấy (thư mục ở đỉnh đường dẫn có ParentId null), không lộ id tổ tiên ngoài phần đó
+    /// </summary>
     public static async Task FillPathsAsync(IApplicationDbContext db, IReadOnlyCollection<SearchFolderTestDto> items,
         Guid userId, CancellationToken ct)
     {
@@ -182,6 +185,7 @@ internal static class FolderListing
         foreach (SearchFolderTestDto item in items)
         {
             item.Path = paths[item.FolderTestId];
+            item.ParentId = item.Path.Count >= 2 ? item.Path[^2].Id : null;
         }
     }
 }
