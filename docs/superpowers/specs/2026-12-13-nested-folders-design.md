@@ -102,6 +102,13 @@ Bốn chỗ kiểm "thành viên thư mục chứa bộ" đổi thành: bộ n�
 - Mỗi phần tử danh sách có thêm `ParentId`, `HasChildren`, `ShareMode` hiệu lực, và đường dẫn `Path: [{id, name}]` từ thư mục cao nhất người gọi xem được xuống tới nó (không bao giờ lộ tổ tiên người gọi không có quyền).
 - Chi tiết thư mục: `GET /api/Folder/{id}/QuestionSets` (hoặc một endpoint `GET /api/Folder/{id}` mới, builder chọn) trả thêm đường dẫn (cắt như trên), quyền hiệu lực, và danh sách thư mục con trực tiếp. Mở một thư mục đặt `IsViewed = true` cho dòng chia sẻ trực tiếp của người gọi ở thư mục đó (nếu có), như hiện nay.
 
+### `IsViewed` và bộ lọc quyền (quyết định của Claude)
+
+- **Quyền truy cập không phụ thuộc `IsViewed`** (như hiện nay: mở thư mục chỉ cần có dòng chia sẻ). `IsViewed` chỉ ảnh hưởng **danh sách**.
+- Một dòng `FolderUser` là "hiện trong danh sách" nếu `Owner` hoặc `IsViewed`. Danh sách gốc và điểm bắt đầu của `Path` dùng **cùng một định nghĩa**: tổ tiên chỉ được tính (để ẩn thư mục con khỏi gốc, hoặc để đường dẫn đi lên tới nó) nếu người gọi có dòng "hiện trong danh sách" ở tổ tiên đó. Ví dụ: được chia sẻ cha (chưa mở) và con (đã mở) → con hiện như thư mục gốc, đường dẫn bắt đầu từ con; khi người đó mở cha thì cha thành gốc và con nằm bên trong.
+- Mở một thư mục chỉ đặt `IsViewed` cho dòng trực tiếp của người gọi ở chính thư mục đó, không đụng tổ tiên.
+- Bộ lọc `shareMode` của `GET /api/Folder` (Frontend có ô chọn Tất cả/Owner/Editable/ViewOnly) lọc theo **quyền hiệu lực** của các thư mục được trả về.
+
 ### Tạo, đổi tên, chuyển, xoá
 
 - **Tạo:** `POST /api/Folder` nhận thêm `ParentId` (tuỳ chọn). Cần quyền Owner/Editable ở cha; cấp mới ≤ 100. Chèn dòng closure: chính nó, và `(tổ tiên của cha kể cả cha, mới, độ sâu + 1)`. Thư mục gốc mới có dòng Owner cho người tạo; thư mục con thì không.
@@ -139,7 +146,7 @@ Bốn chỗ kiểm "thành viên thư mục chứa bộ" đổi thành: bộ n�
   Mỗi cấp trên đường dẫn bấm được. Số đến hạn/nút Ôn tính cả cây con. Nút nào hiện tuỳ quyền hiệu lực (bảng trên).
 - **Hộp Chuyển thư mục:** cây thư mục của người dùng (nạp dần theo `parentId`), có lựa chọn "Đưa ra gốc"; chính thư mục và con cháu của nó bị làm mờ.
 - **Hộp Chia sẻ:** dòng kế thừa hiện mờ với "từ <tên thư mục>", không sửa được ở đây; dòng trực tiếp sửa như hiện nay.
-- **`ChooseFolderModal`, `ShareToFolder`:** đi được vào thư mục con (hoặc hiện dạng cây) và hiện đường dẫn để phân biệt thư mục trùng tên.
+- **`ChooseFolderModal`, `ShareToFolder`** (và `ChooseFolderQuestionSetModal` mở từ `ChooseFolderModal`, chỉ cần hiện đường dẫn): đi được vào thư mục con (hoặc hiện dạng cây) và hiện đường dẫn để phân biệt thư mục trùng tên.
 - Chuỗi mới có ở cả `en.json` và `vn.json`. Màu dùng biến CSS.
 
 ## Kiểm thử (tối thiểu)
