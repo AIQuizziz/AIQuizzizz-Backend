@@ -181,7 +181,7 @@ public class ReviewCountTests : BaseTestFixture
     private static async Task<Folder> CreateFolderAsync(Guid ownerId, string name)
     {
         Folder folder = new Folder { Id = Guid.NewGuid(), Name = name };
-        await AddAsync(folder);
+        await AddFolderWithClosureAsync(folder);
         await AddAsync(new FolderUser { UserId = ownerId, FolderId = folder.Id, ShareMode = FolderShareMode.Owner });
         return folder;
     }

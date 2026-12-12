@@ -95,7 +95,7 @@ public class ReviewSessionTests : BaseTestFixture
         QuestionSet first = await ReviewTestData.CreateSetAsync(me, 2, name: "Thêm trước");
         QuestionSet second = await ReviewTestData.CreateSetAsync(me, 2, name: "Thêm sau");
         Folder folder = new Folder { Id = Guid.NewGuid(), Name = "Thư mục" };
-        await AddAsync(folder);
+        await AddFolderWithClosureAsync(folder);
         await AddAsync(new FolderUser { UserId = me, FolderId = folder.Id, ShareMode = FolderShareMode.Owner });
         // Created do interceptor audit gán theo đồng hồ: thêm bộ "first" vào thư mục trước
         SetUtcNow(Now.AddDays(-2));
@@ -150,7 +150,7 @@ public class ReviewSessionTests : BaseTestFixture
     {
         Guid other = await RunAsDefaultUserAsync(1);
         Folder folder = new Folder { Id = Guid.NewGuid(), Name = "Của người khác" };
-        await AddAsync(folder);
+        await AddFolderWithClosureAsync(folder);
         await AddAsync(new FolderUser { UserId = other, FolderId = folder.Id, ShareMode = FolderShareMode.Owner });
         await RunAsUserWithPlanAsync();
 

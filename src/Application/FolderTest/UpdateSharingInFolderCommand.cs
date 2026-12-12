@@ -75,7 +75,9 @@ public class UpdateSharingInFolderCommandHandler : IRequestHandler<UpdateSharing
             throw new ErrorCodeException(ErrorCodes.USER_NOT_HAVE_PERMISSION_IN_FOLDER, "User không có quyền trong folder");
 
 
-        var ownerId = folder.CreatedBy!.Value;
+        // Chủ của cây (dòng Owner ở thư mục gốc), không phải người tạo thư mục: không bị sửa hay xoá khỏi chia sẻ.
+        // Chỉ sửa các dòng trực tiếp của thư mục này; dòng kế thừa ở tổ tiên giữ nguyên.
+        Guid? ownerId = await _folderTestService.GetTreeOwnerIdAsync(rq.FolderId, cancellationToken);
         var sharingModels = rq.SharingModels;
         sharingModels.RemoveAll(x => x.SharingUserId == ownerId);
         var sharingModelIds = sharingModels.Select(x => x.SharingUserId).ToList();
@@ -121,11 +123,12 @@ public class UpdateSharingInFolderCommandHandler : IRequestHandler<UpdateSharing
 
 
         var deleteIds = rq.DeleteUserIds;
-        deleteIds.Remove(ownerId);
+        deleteIds.RemoveAll(x => x == ownerId);
 
         var deleteEntities = _context.FolderUsers
             .Where(x => deleteIds.Contains(x.UserId)
-                        && x.FolderId == rq.FolderId);
+                        && x.FolderId == rq.FolderId
+                        && x.ShareMode != FolderShareMode.Owner);
 
         _context.FolderUsers.RemoveRange(deleteEntities);
         await _context.SaveChangesAsync(cancellationToken);

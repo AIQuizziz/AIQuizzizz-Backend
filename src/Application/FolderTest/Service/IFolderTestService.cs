@@ -125,6 +125,7 @@ public class FolderTestService : IFolderTestService
     /// </summary>
     private IQueryable<FolderUser> AncestorOrSelfRows(Guid folderId)
     {
+        // fu.FolderId == folderId: phòng thư mục thiếu dòng closure của chính nó (dữ liệu production đã được migration NestedFolders bù)
         return _context.FolderUsers
             .Where(fu => fu.FolderId == folderId
                          || _context.FolderClosures.Any(c => c.DescendantId == folderId && c.AncestorId == fu.FolderId));
