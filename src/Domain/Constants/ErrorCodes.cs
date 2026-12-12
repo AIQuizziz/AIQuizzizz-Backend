@@ -89,6 +89,8 @@ public static class ErrorCodes
     //Folder
     public const string FOLDER_NOT_FOUND = nameof(FOLDER_NOT_FOUND);
     public const string FOLDER_ALREADY_EXISTS = nameof(FOLDER_ALREADY_EXISTS);
+    public const string FOLDER_MOVE_INTO_ITSELF = nameof(FOLDER_MOVE_INTO_ITSELF);
+    public const string FOLDER_TOO_DEEP = nameof(FOLDER_TOO_DEEP);
     public const string USER_NOT_HAVE_PERMISSION_IN_FOLDER = nameof(USER_NOT_HAVE_PERMISSION_IN_FOLDER);
     public const string QUESTION_SET_ALREADY_EXISTS_IN_FOLDER = nameof(QUESTION_SET_ALREADY_EXISTS_IN_FOLDER);
     public const string QUESTION_SET_NOT_FOUND_IN_FOLDER = nameof(QUESTION_SET_NOT_FOUND_IN_FOLDER);

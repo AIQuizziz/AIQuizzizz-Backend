@@ -390,11 +390,34 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedBy");
 
+                    b.HasIndex("ParentId");
+
                     b.ToTable("Folders");
+                });
+
+            modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.FolderClosure", b =>
+                {
+                    b.Property<Guid>("AncestorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DescendantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Depth")
+                        .HasColumnType("integer");
+
+                    b.HasKey("AncestorId", "DescendantId");
+
+                    b.HasIndex("DescendantId");
+
+                    b.ToTable("FolderClosures");
                 });
 
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.FolderQuestionSet", b =>
@@ -2035,7 +2058,33 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.Folder", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("CreatedByUser");
+
+                    b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.FolderClosure", b =>
+                {
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.Folder", "Ancestor")
+                        .WithMany("DescendantLinks")
+                        .HasForeignKey("AncestorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.Folder", "Descendant")
+                        .WithMany("AncestorLinks")
+                        .HasForeignKey("DescendantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Ancestor");
+
+                    b.Navigation("Descendant");
                 });
 
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.FolderQuestionSet", b =>
@@ -2619,6 +2668,12 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.Folder", b =>
                 {
+                    b.Navigation("AncestorLinks");
+
+                    b.Navigation("Children");
+
+                    b.Navigation("DescendantLinks");
+
                     b.Navigation("FolderQuestionSets");
 
                     b.Navigation("FolderUsers");

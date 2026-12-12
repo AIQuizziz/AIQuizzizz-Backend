@@ -1,6 +1,7 @@
 ﻿using CleanArchitectureBase.Application.Common.Exceptions;
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Security;
+using CleanArchitectureBase.Application.FolderTest.Service;
 using CleanArchitectureBase.Domain.Constants;
 using CleanArchitectureBase.Domain.Entities;
 
@@ -70,6 +71,7 @@ public class CreateFolderCommandHandler : IRequestHandler<CreateFolderCommand, G
         
         _context.Folders.Add(newFolder);
         _context.FolderUsers.Add(folderUser);
+        await FolderTree.AddLeafAsync(_context, newFolder.Id, null, cancellationToken);
         
         await _context.SaveChangesAsync(cancellationToken);
         
