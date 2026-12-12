@@ -384,6 +384,37 @@ public class FolderConfiguration : IEntityTypeConfiguration<Folder>
         builder.Property(f => f.Name)
             .IsRequired()
             .HasMaxLength(200);
+
+        builder.HasIndex(f => f.ParentId);
+
+        builder.HasOne(f => f.Parent)
+            .WithMany(f => f.Children)
+            .HasForeignKey(f => f.ParentId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class FolderClosureConfiguration : IEntityTypeConfiguration<FolderClosure>
+{
+    public void Configure(EntityTypeBuilder<FolderClosure> builder)
+    {
+        builder.HasKey(c => new
+        {
+            c.AncestorId,
+            c.DescendantId
+        });
+
+        builder.HasIndex(c => c.DescendantId);
+
+        builder.HasOne(c => c.Ancestor)
+            .WithMany(f => f.DescendantLinks)
+            .HasForeignKey(c => c.AncestorId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(c => c.Descendant)
+            .WithMany(f => f.AncestorLinks)
+            .HasForeignKey(c => c.DescendantId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

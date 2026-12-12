@@ -1,6 +1,7 @@
 using CleanArchitectureBase.Application.Common.Exceptions;
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Security;
+using CleanArchitectureBase.Application.FolderTest.Service;
 using CleanArchitectureBase.Application.Plans.Service;
 using CleanArchitectureBase.Application.Questions.Dtos;
 using CleanArchitectureBase.Application.QuestionSets;
@@ -87,17 +88,20 @@ public class GetReviewSessionQueryHandler : IRequestHandler<GetReviewSessionQuer
     private readonly IReviewService _reviewService;
     private readonly IQuestionSetService _questionSetService;
     private readonly IPlanService _planService;
+    private readonly IFolderTestService _folderTestService;
     private readonly FsrsScheduler _scheduler;
     private readonly TimeProvider _time;
 
     public GetReviewSessionQueryHandler(IApplicationDbContext context, IUser user, IReviewService reviewService,
-        IQuestionSetService questionSetService, IPlanService planService, FsrsScheduler scheduler, TimeProvider time)
+        IQuestionSetService questionSetService, IPlanService planService, IFolderTestService folderTestService,
+        FsrsScheduler scheduler, TimeProvider time)
     {
         _context = context;
         _user = user;
         _reviewService = reviewService;
         _questionSetService = questionSetService;
         _planService = planService;
+        _folderTestService = folderTestService;
         _scheduler = scheduler;
         _time = time;
     }
@@ -134,20 +138,19 @@ public class GetReviewSessionQueryHandler : IRequestHandler<GetReviewSessionQuer
         else if (scope == ReviewScopeKind.Folder)
         {
             Guid folderId = request.Id!.Value;
-            string? folderName = await _context.FolderUsers
-                .Where(fu => fu.UserId == userId && fu.FolderId == folderId && fu.Folder != null && !fu.Folder.IsDeleted)
-                .Select(fu => fu.Folder!.Name)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (folderName == null)
+            // Quyền hiệu lực gồm quyền kế thừa từ thư mục cha; null là không có quyền hoặc thư mục đã xoá
+            if (await _folderTestService.GetEffectiveShareModeAsync(folderId, cancellationToken) == null)
             {
                 throw new ErrorCodeException(ErrorCodes.FOLDER_NOT_FOUND, "Không tìm thấy thư mục");
             }
 
-            List<Guid> setIds = await _context.FolderQuestionSets
-                .Where(fqs => fqs.FolderId == folderId)
-                .OrderBy(fqs => fqs.Created).ThenBy(fqs => fqs.QuestionSetId)
-                .Select(fqs => fqs.QuestionSetId)
-                .ToListAsync(cancellationToken);
+            string folderName = await _context.Folders
+                .Where(f => f.Id == folderId)
+                .Select(f => f.Name)
+                .FirstAsync(cancellationToken);
+
+            // Bộ của cả cây con, thư mục gần gốc ôn trước
+            List<Guid> setIds = (await FolderReviewScope.SetIdsBySubtreeAsync(_context, new[] { folderId }, cancellationToken))[folderId];
             for (int i = 0; i < setIds.Count; i++)
             {
                 setRank[setIds[i]] = i;

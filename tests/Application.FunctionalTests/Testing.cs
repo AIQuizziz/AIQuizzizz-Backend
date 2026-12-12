@@ -331,6 +331,22 @@
             await context.SaveChangesAsync();
         }
 
+        /// <summary>
+        /// Thêm một thư mục gốc kèm dòng closure (Id, Id, 0) như thư mục tạo qua CreateFolderCommand, để các điều kiện
+        /// quyền dựa trên closure (Folder.AncestorLinks) thấy được nó
+        /// </summary>
+        public static async Task AddFolderWithClosureAsync(Folder folder)
+        {
+            using IServiceScope scope = _scopeFactory.CreateScope();
+
+            ApplicationDbContext context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+            context.Folders.Add(folder);
+            context.FolderClosures.Add(new FolderClosure { AncestorId = folder.Id, DescendantId = folder.Id, Depth = 0 });
+
+            await context.SaveChangesAsync();
+        }
+
         public static async Task UpdateAsync<TEntity>(TEntity entity)
             where TEntity : class
         {

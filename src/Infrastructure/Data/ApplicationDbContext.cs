@@ -37,6 +37,7 @@ public class ApplicationDbContext : IdentityDbContext<UserAccount,
     public DbSet<Folder> Folders => Set<Folder>();
     public DbSet<FolderQuestionSet> FolderQuestionSets => Set<FolderQuestionSet>();
     public DbSet<FolderUser> FolderUsers => Set<FolderUser>();
+    public DbSet<FolderClosure> FolderClosures => Set<FolderClosure>();
     public DbSet<Test> Tests => Set<Test>();
     public DbSet<TestVersion> TestVersions => Set<TestVersion>();
     public DbSet<TestQuestion> TestQuestions => Set<TestQuestion>();

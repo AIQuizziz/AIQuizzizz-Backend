@@ -80,7 +80,9 @@ public class ReviewService : IReviewService
             || q.QuestionSet.QuestionSetUsers.Any(u => u.UserId == userId)
             || _context.ClassQuestionSets.Any(cqs => cqs.QuestionSetId == q.QuestionSetId
                                                      && _context.ClassUsers.Any(cu => cu.ClassId == cqs.ClassId && cu.UserId == userId))
+            // Có quyền ở thư mục chứa bộ hoặc tổ tiên của nó
             || q.QuestionSet.FolderQuestionSets.Any(f => f.Folder != null && !f.Folder.IsDeleted
-                                                         && f.Folder.FolderUsers.Any(u => u.UserId == userId)));
+                                                         && f.Folder.AncestorLinks.Any(c => !c.Ancestor!.IsDeleted
+                                                             && c.Ancestor.FolderUsers.Any(u => u.UserId == userId))));
     }
 }

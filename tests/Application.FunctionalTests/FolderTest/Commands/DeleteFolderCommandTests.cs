@@ -46,7 +46,7 @@ public class DeleteFolderCommandTests : BaseTestFixture
     {
         var ownerId = await RunAsUserAsync("owner@local", "Owner1234!", []);
         var folder = new Folder { Name = "Test Folder", CreatedBy = ownerId };
-        await AddAsync(folder);
+        await AddFolderWithClosureAsync(folder);
         await AddAsync(new FolderUser { UserId = ownerId, FolderId = folder.Id, ShareMode = FolderShareMode.Owner });
 
         await RunAsDefaultUserAsync(); // Run as a user without delete permission
@@ -68,7 +68,7 @@ public class DeleteFolderCommandTests : BaseTestFixture
         var userId = await RunAsDefaultUserAsync();
 
         var folder = new Folder { Name = "Test Folder", CreatedBy = userId, IsDeleted = false };
-        await AddAsync(folder);
+        await AddFolderWithClosureAsync(folder);
         await AddAsync(new FolderUser { UserId = userId, FolderId = folder.Id, ShareMode = FolderShareMode.Owner });
 
         var command = new DeleteFolderCommand

@@ -2,6 +2,7 @@ using CleanArchitectureBase.Application.Common.Exceptions;
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Models;
 using CleanArchitectureBase.Application.Common.Security;
+using CleanArchitectureBase.Application.FolderTest.Service;
 using CleanArchitectureBase.Domain.Constants;
 using CleanArchitectureBase.Domain.Entities;
 
@@ -22,6 +23,9 @@ public class SearchQuestionSetInFolderDto
 {
     public string? FolderName { get; set; }
     public PaginatedList<QuestionSetInFolderDto> QuestionSets { get; set; } = null!;
+    public List<FolderPathItemDto> Path { get; set; } = new();
+    public string? ShareMode { get; set; }
+    public List<SearchFolderTestDto> SubFolders { get; set; } = new();
 }
 
 [Authorize]
@@ -49,11 +53,13 @@ public class SearchQuestionSetInFolderQueryHandler : IRequestHandler<SearchQuest
 {
     private readonly IApplicationDbContext _context;
     private readonly IUser _user;
+    private readonly IFolderTestService _folderTestService;
 
-    public SearchQuestionSetInFolderQueryHandler(IApplicationDbContext context, IUser user)
+    public SearchQuestionSetInFolderQueryHandler(IApplicationDbContext context, IUser user, IFolderTestService folderTestService)
     {
         _context = context;
         _user = user;
+        _folderTestService = folderTestService;
     }
 
     /// <summary>
@@ -63,14 +69,22 @@ public class SearchQuestionSetInFolderQueryHandler : IRequestHandler<SearchQuest
     /// <param name="cancellationToken">Token to cancel the task</param>
     public async Task<SearchQuestionSetInFolderDto> Handle(SearchQuestionSetInFolderQuery rq, CancellationToken cancellationToken)
     {
-        var accessUser = await _context.FolderUsers
-            .Include(x => x.Folder)
-            .Where(x => x.FolderId == rq.FolderId && x.UserId == _user.UserId)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (accessUser == null)
+        Guid folderId = rq.FolderId!.Value;
+        // Quyền hiệu lực (kế thừa từ tổ tiên); null cả khi thư mục không có hoặc đã xoá
+        FolderShareMode? mode = await _folderTestService.GetEffectiveShareModeAsync(folderId, cancellationToken);
+        if (mode == null)
             throw new ErrorCodeException(ErrorCodes.USER_NOT_HAVE_PERMISSION_IN_FOLDER, "User không có quyền trong folder");
 
-        accessUser.IsViewed = true;
+        string folderName = await _context.Folders
+            .Where(f => f.Id == folderId)
+            .Select(f => f.Name)
+            .FirstAsync(cancellationToken);
+
+        // Mở thư mục chỉ đặt IsViewed cho dòng trực tiếp của người gọi ở chính thư mục này (nếu có)
+        FolderUser? directRow = await _context.FolderUsers
+            .FirstOrDefaultAsync(x => x.FolderId == folderId && x.UserId == _user.UserId, cancellationToken);
+        if (directRow != null)
+            directRow.IsViewed = true;
 
         var questionSets = _context.FolderQuestionSets
             .Where(f => f.FolderId == rq.FolderId && f.Folder != null && f.Folder.IsDeleted == false && f.QuestionSet!.IsDeleted == false && f.QuestionSet.Kind == QuestionSetKind.Quiz
@@ -95,10 +109,21 @@ public class SearchQuestionSetInFolderQueryHandler : IRequestHandler<SearchQuest
 
         await _context.SaveChangesAsync(cancellationToken);
 
+        // Sau SaveChanges: đường dẫn bắt đầu theo dòng "hiện trong danh sách", gồm cả IsViewed vừa đặt
+        Guid userId = _user.UserId!.Value;
+        List<FolderPathItemDto> path = await FolderTree.GetVisiblePathAsync(_context, folderId, userId, cancellationToken);
+
+        List<SearchFolderTestDto> subFolders = await FolderListing.LoadAsync(_context,
+            _context.Folders.Where(f => !f.IsDeleted && f.ParentId == folderId), userId, null, cancellationToken);
+        await FolderListing.FillPathsAsync(_context, subFolders, userId, cancellationToken);
+
         return new SearchQuestionSetInFolderDto
         {
-            FolderName = accessUser.Folder!.Name,
-            QuestionSets = page
+            FolderName = folderName,
+            QuestionSets = page,
+            Path = path,
+            ShareMode = mode.Value.ToString(),
+            SubFolders = subFolders
         };
     }
 }

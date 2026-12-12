@@ -19,6 +19,7 @@ public interface
     public DbSet<Folder> Folders { get; }
     public DbSet<FolderQuestionSet> FolderQuestionSets { get; }
     public DbSet<FolderUser> FolderUsers { get; }
+    public DbSet<FolderClosure> FolderClosures { get; }
     public DbSet<Test> Tests { get; }
     public DbSet<TestVersion> TestVersions { get; }
     public DbSet<TestQuestion> TestQuestions { get; }

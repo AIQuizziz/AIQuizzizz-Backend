@@ -88,14 +88,13 @@ public class QuestionSetService : IQuestionSetService
         if (hasShareAccess)
             return true;
 
-        // Thành viên thư mục chứa bộ câu hỏi (chia sẻ thư mục = chia sẻ quyền xem các bộ bên trong)
-        hasShareAccess = await (
-            from fu in _context.FolderUsers
-            join fqs in _context.FolderQuestionSets
-                on fu.FolderId equals fqs.FolderId
-            where fu.UserId == userId && fqs.QuestionSetId == questionSet.Id && !fu.Folder!.IsDeleted
-            select fu
-        ).AnyAsync();
+        // Có quyền ở thư mục chứa bộ hoặc tổ tiên của nó (chia sẻ thư mục = chia sẻ quyền xem các bộ trong cả cây con)
+        Guid viewerId = userId.Value;
+        hasShareAccess = await _context.FolderQuestionSets
+            .AnyAsync(fqs => fqs.QuestionSetId == questionSet.Id
+                             && fqs.Folder != null && !fqs.Folder.IsDeleted
+                             && fqs.Folder.AncestorLinks.Any(c => !c.Ancestor!.IsDeleted
+                                                                  && c.Ancestor.FolderUsers.Any(u => u.UserId == viewerId)));
 
         if (hasShareAccess)
             return true;

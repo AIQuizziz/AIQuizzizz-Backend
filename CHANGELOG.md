@@ -4,6 +4,17 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — Thư mục lồng nhiều cấp
+- **Dữ liệu** (migration `NestedFolders`): `Folders.ParentId` và bảng closure `FolderClosures (AncestorId, DescendantId, Depth)`; migration chèn dòng `(Id, Id, 0)` cho mọi thư mục đã có. Tối đa 100 cấp (`FOLDER_TOO_DEEP`).
+- **Quyền kế thừa**: quyền trên một thư mục = quyền cao nhất ở chính nó hoặc thư mục cha bất kỳ (Owner > Editable > ViewOnly). Xem bộ, ảnh/video của câu, ôn tập đều theo quyền kế thừa; chia sẻ ở thư mục cha đã xoá không còn cấp quyền. Dòng Owner chỉ ở thư mục gốc, chủ thư mục gốc là chủ cả cây.
+- **API**: `POST /api/Folder` nhận `parentId` (tạo thư mục con, cần Owner/Editable ở cha); `PATCH /api/Folder/{id}/Parent` `{ parentId | null }` chuyển thư mục (chỉ chủ cả hai cây; vào chính nó/con cháu → `FOLDER_MOVE_INTO_ITSELF`); `GET /api/Folder` trả thư mục gốc theo góc nhìn người gọi, `parentId=` trả thư mục con, `folderName=` tìm ở mọi cấp; mỗi thư mục có `parentId`, `hasChildren`, `shareMode` (hiệu lực), `path` (không lộ thư mục cha người gọi không thấy). Chi tiết `GET /api/Folder/{id}/QuestionSets` thêm `path`, `shareMode`, `subFolders`. `GET .../Sharing` trả thêm dòng kế thừa (`inheritedFromFolderId`, `inheritedFromFolderName`).
+- Xoá thư mục xoá mềm cả cây con (bộ câu hỏi không bị xoá). Tên thư mục chỉ không trùng giữa các thư mục cùng cha.
+- Ôn tập phạm vi thư mục và số đếm theo thư mục tính cả cây con (bộ trùng chỉ tính một lần). Thư mục `Flashcards (Extension)` được tìm ở mọi cấp sau khi bị chuyển.
+
+### Fixed — Thư mục lồng nhiều cấp
+- Thư mục `Flashcards (Extension)` chỉ nhận thư mục do chính chủ tạo (hoặc thư mục cũ không có người tạo): người được chia sẻ quyền Editable tạo thư mục con cùng tên trong cây của chủ không còn chuyển hướng được bộ thẻ riêng tư của chủ vào đó.
+- `GET .../Sharing` sắp dòng chia sẻ ổn định (quyền, trực tiếp trước kế thừa, tên, UserId); danh sách thư mục không còn lấy `parentId` thẳng từ DB, chỉ trả theo đường dẫn người dùng thấy.
+
 ### Added — Ôn tập ngắt quãng (FSRS)
 - **Dữ liệu** (migration `SpacedReview`): `UserQuestionReviews` (lịch ôn mỗi người × câu: trạng thái, bước, độ ổn định, độ khó, hạn), `ReviewLogs` (mỗi lần chấm, khoá `(UserId, ClientReviewId)` chống chấm trùng), `UserReviewSettings` (câu mới / ngày mặc định 20, lượt ôn / ngày 200, múi giờ mặc định `Asia/Ho_Chi_Minh`).
 - **Lập lịch FSRS-6** (`FsrsScheduler`, chuyển từ py-fsrs, khớp vector tham chiếu): bước học 1 phút, 10 phút; bước học lại 10 phút; độ nhớ mong muốn 0.9; khoảng tối đa 36500 ngày; có fuzz. Ngày ôn bắt đầu lúc 4 giờ sáng theo múi giờ người dùng.

@@ -293,9 +293,31 @@ public class Folder : BaseAuditableEntity
     public required string Name { get; set; }
     public bool IsDeleted { get; set; }
 
+    /// <summary>Thư mục cha; null nếu là thư mục gốc</summary>
+    public Guid? ParentId { get; set; }
+
     // Navigation properties
+    public Folder? Parent { get; set; }
+    public List<Folder> Children { get; set; } = new();
     public List<FolderUser> FolderUsers { get; set; } = new();
     public List<FolderQuestionSet> FolderQuestionSets { get; set; } = new();
+
+    /// <summary>Các dòng closure có DescendantId == Id (tổ tiên của thư mục này, gồm chính nó)</summary>
+    public List<FolderClosure> AncestorLinks { get; set; } = new();
+
+    /// <summary>Các dòng closure có AncestorId == Id (hậu duệ của thư mục này, gồm chính nó)</summary>
+    public List<FolderClosure> DescendantLinks { get; set; } = new();
+}
+
+/// <summary>Bảng closure của cây thư mục: mỗi cặp (tổ tiên, hậu duệ) một dòng, Depth = số bậc cách nhau (0 = chính nó)</summary>
+public class FolderClosure
+{
+    public Guid AncestorId { get; set; }
+    public Guid DescendantId { get; set; }
+    public int Depth { get; set; }
+
+    public Folder? Ancestor { get; set; }
+    public Folder? Descendant { get; set; }
 }
 
 /// <summary>Bộ câu hỏi nằm trong thư mục (thành viên thư mục xem được bộ và dùng câu hỏi của bộ để tạo đề)</summary>

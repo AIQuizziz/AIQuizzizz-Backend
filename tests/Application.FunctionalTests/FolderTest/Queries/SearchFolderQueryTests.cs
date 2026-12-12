@@ -78,9 +78,9 @@ public class SearchFolderQueryTests : BaseTestFixture
         var folder2 = new Folder { Name = "Folder B", CreatedBy = userId1}; 
         var folder3 = new Folder { Name = "Folder C", CreatedBy = userId };
         
-        await AddAsync(folder1);
-        await AddAsync(folder2);
-        await AddAsync(folder3);
+        await AddFolderWithClosureAsync(folder1);
+        await AddFolderWithClosureAsync(folder2);
+        await AddFolderWithClosureAsync(folder3);
 
         await AddAsync(new FolderUser { UserId = userId, FolderId = folder1.Id, ShareMode = FolderShareMode.Owner });
         await AddAsync(new FolderUser { UserId = userId1, FolderId = folder2.Id, ShareMode = FolderShareMode.Owner });
@@ -105,9 +105,9 @@ public class SearchFolderQueryTests : BaseTestFixture
         var folder1 = new Folder { Name = "Math Folder", CreatedBy = userId };
         var folder2 = new Folder { Name = "Science Folder", CreatedBy = userId };
         var folder3 = new Folder { Name = "History Folder", CreatedBy = userId };
-        await AddAsync(folder1);
-        await AddAsync(folder2);
-        await AddAsync(folder3);
+        await AddFolderWithClosureAsync(folder1);
+        await AddFolderWithClosureAsync(folder2);
+        await AddFolderWithClosureAsync(folder3);
 
         await AddAsync(new FolderUser { UserId = userId, FolderId = folder1.Id, ShareMode = FolderShareMode.Owner });
         await AddAsync(new FolderUser { UserId = userId, FolderId = folder2.Id, ShareMode = FolderShareMode.Owner });
@@ -135,9 +135,9 @@ public class SearchFolderQueryTests : BaseTestFixture
         var folder1 = new Folder { Name = "Owner Folder", CreatedBy = userId };
         var folder2 = new Folder { Name = "Editable Folder", CreatedBy = Guid.NewGuid() };
         var folder3 = new Folder { Name = "ViewOnly Folder", CreatedBy = Guid.NewGuid() };
-        await AddAsync(folder1);
-        await AddAsync(folder2);
-        await AddAsync(folder3);
+        await AddFolderWithClosureAsync(folder1);
+        await AddFolderWithClosureAsync(folder2);
+        await AddFolderWithClosureAsync(folder3);
 
         await AddAsync(new FolderUser { UserId = userId, FolderId = folder1.Id, ShareMode = FolderShareMode.Owner });
         await AddAsync(new FolderUser { UserId = userId, FolderId = folder2.Id, ShareMode = FolderShareMode.Editable });
@@ -163,7 +163,7 @@ public class SearchFolderQueryTests : BaseTestFixture
         for (int i = 0; i < 15; i++)
         {
             var folder = new Folder { Name = $"Folder {i}", CreatedBy = userId };
-            await AddAsync(folder);
+            await AddFolderWithClosureAsync(folder);
             await AddAsync(new FolderUser { UserId = userId, FolderId = folder.Id, ShareMode = FolderShareMode.Owner });
         }
 

@@ -46,8 +46,10 @@ public static class QuestionMediaExtensions
                     (q.QuestionSet != null && !q.QuestionSet.IsDeleted &&
                      (q.QuestionSet.VisibilityMode == QuestionSetVisibilityMode.Public ||
                       q.QuestionSet.QuestionSetUsers.Any(u => u.UserId == userId) ||
+                      // Có quyền ở thư mục chứa bộ hoặc tổ tiên của nó
                       q.QuestionSet.FolderQuestionSets.Any(f => f.Folder != null && !f.Folder.IsDeleted &&
-                                                                 f.Folder.FolderUsers.Any(u => u.UserId == userId))))
+                                                                 f.Folder.AncestorLinks.Any(c => !c.Ancestor!.IsDeleted &&
+                                                                     c.Ancestor.FolderUsers.Any(u => u.UserId == userId)))))
                     // Bản sao trong bài test mình quản lý: giữ được ảnh/video của câu gốc dù bộ gốc đã đổi quyền hoặc bị xoá
                     || q.TestQuestions.Any(t => t.Test != null && !t.Test.IsDeleted &&
                                                 t.Test.Class!.ClassUsers.Any(u => u.UserId == userId &&

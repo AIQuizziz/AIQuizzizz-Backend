@@ -12,6 +12,12 @@ public class SharingModelDto
     public string? ShareMode { get; set; }
     public Guid UserId { get; set; }
     public string? FullName { get; set; }
+
+    /// <summary>Thư mục tổ tiên cấp quyền này (null khi cấp trực tiếp ở chính thư mục)</summary>
+    public Guid? InheritedFromFolderId { get; set; }
+
+    /// <summary>Tên thư mục ở InheritedFromFolderId (null khi cấp trực tiếp)</summary>
+    public string? InheritedFromFolderName { get; set; }
 }
 
 

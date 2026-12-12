@@ -36,7 +36,7 @@ public class UpdateSharingInFolderCommandTests : BaseTestFixture
         var userId = await RunAsDefaultUserAsync();
 
         var folder = new Folder { Name = "Test Folder" };
-        await AddAsync(folder);
+        await AddFolderWithClosureAsync(folder);
         await AddAsync(new FolderUser { UserId = userId, FolderId = folder.Id, ShareMode = FolderShareMode.Owner });
 
         var userToShare = await RunAsUserAsync("share@local", "Share1234!", []);
@@ -77,7 +77,7 @@ public class UpdateSharingInFolderCommandTests : BaseTestFixture
     {
         var ownerId = await RunAsUserAsync("owner@local", "Owner1234!", []);
         var folder = new Folder { Name = "Test Folder", CreatedBy = ownerId };
-        await AddAsync(folder);
+        await AddFolderWithClosureAsync(folder);
         await AddAsync(new FolderUser { UserId = ownerId, FolderId = folder.Id, ShareMode = FolderShareMode.Owner });
 
         await RunAsDefaultUserAsync(); // Run as a user without permission
@@ -98,7 +98,7 @@ public class UpdateSharingInFolderCommandTests : BaseTestFixture
     {
         var ownerId = await RunAsDefaultUserAsync();
         var folder = new Folder { Name = "Test Folder", CreatedBy = ownerId };
-        await AddAsync(folder);
+        await AddFolderWithClosureAsync(folder);
         await AddAsync(new FolderUser { UserId = ownerId, FolderId = folder.Id, ShareMode = FolderShareMode.Owner });
 
         var user1 = await RunAsUserAsync("user1@local", "User1234!", []);

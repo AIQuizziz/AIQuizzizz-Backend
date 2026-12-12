@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using CleanArchitectureBase.Application.Common.Interfaces;
+using CleanArchitectureBase.Application.FolderTest.Service;
 using CleanArchitectureBase.Domain.Entities;
 
 namespace CleanArchitectureBase.Application.Extension;
@@ -62,30 +63,47 @@ public static partial class ExtensionFolder
         return added;
     }
 
-    private static Task<bool> HasFolderEverAsync(IApplicationDbContext db, Guid userId, CancellationToken ct)
+    /// <summary>
+    /// Thư mục extension nằm ở mọi cấp trong cây người dùng làm chủ (dòng Owner chỉ ở gốc), nhiều cái thì lấy cái tạo sớm nhất.
+    /// Chỉ nhận thư mục do chính người dùng tạo, hoặc thư mục cũ không có người tạo (BackfillAsync chạy lúc khởi động, không có
+    /// người dùng hiện tại nên CreatedBy là null). Người được chia sẻ quyền Editable cũng tạo được thư mục con cùng tên
+    /// trong cây của chủ, nên không được nhận thư mục do người khác tạo hoặc người khác sửa lần cuối (đổi tên): bộ thẻ riêng
+    /// tư sẽ rơi vào chỗ họ xem được.
+    /// </summary>
+    private static IQueryable<Folder> OwnedExtensionFolders(IApplicationDbContext db, Guid userId)
     {
         string lowerName = Name.ToLower();
-        return db.FolderUsers.AnyAsync(x => x.UserId == userId && x.ShareMode == FolderShareMode.Owner
-                                            && x.Folder!.Name.ToLower() == lowerName, ct);
+        return db.Folders
+            .Where(f => f.Name.ToLower() == lowerName
+                        && (f.CreatedBy == userId || f.CreatedBy == null)
+                        // người Editable đổi tên một thư mục của chủ thành tên này cũng không được nhận
+                        && (f.LastModifiedBy == userId || f.LastModifiedBy == null)
+                        && f.AncestorLinks.Any(c => c.Ancestor!.FolderUsers
+                            .Any(fu => fu.UserId == userId && fu.ShareMode == FolderShareMode.Owner)));
+    }
+
+    private static Task<bool> HasFolderEverAsync(IApplicationDbContext db, Guid userId, CancellationToken ct)
+    {
+        return OwnedExtensionFolders(db, userId).AnyAsync(ct);
     }
 
     private static async Task<Guid> EnsureFolderAsync(IApplicationDbContext db, Guid userId, CancellationToken ct)
     {
-        string lowerName = Name.ToLower();
-        Guid? existing = await db.FolderUsers
-            .Where(x => x.UserId == userId && x.ShareMode == FolderShareMode.Owner
-                        && !x.Folder!.IsDeleted && x.Folder.Name.ToLower() == lowerName)
-            .Select(x => (Guid?)x.FolderId)
+        Guid? existing = await OwnedExtensionFolders(db, userId)
+            .Where(f => !f.IsDeleted)
+            .OrderBy(f => f.Created).ThenBy(f => f.Id)
+            .Select(f => (Guid?)f.Id)
             .FirstOrDefaultAsync(ct);
         if (existing.HasValue)
         {
             return existing.Value;
         }
 
-
+        // Thư mục mới ở gốc
         Folder folder = new Folder { Id = Guid.NewGuid(), Name = Name };
         db.Folders.Add(folder);
         db.FolderUsers.Add(new FolderUser { UserId = userId, FolderId = folder.Id, ShareMode = FolderShareMode.Owner });
+        await FolderTree.AddLeafAsync(db, folder.Id, null, ct);
         return folder.Id;
     }
 }
