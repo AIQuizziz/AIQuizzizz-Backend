@@ -54,6 +54,12 @@ var app = builder.Build();
     MediaKeys.VideoTtl = TimeSpan.FromMinutes(mediaSettings.VideoUrlTtlMinutes);
 }
 
+// Lệnh chạy một lần (không khởi động web): nhập danh sách từ thành bộ thẻ
+if (args.Length > 0 && args[0] == CleanArchitectureBase.Web.Infrastructure.WordListImportCommand.Name)
+{
+    return await CleanArchitectureBase.Web.Infrastructure.WordListImportCommand.RunAsync(app, args);
+}
+
 // Configure the HTTP request pipeline.
 // Production: bật RUN_MIGRATIONS=true để tự migrate + seed khi khởi động
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("RUN_MIGRATIONS"))
@@ -143,6 +149,7 @@ if (legacyJpegCount > 0 && app.Services.GetRequiredService<IOptions<MediaSetting
 }
 
 app.Run();
+return 0;
 
 
 public partial class Program
