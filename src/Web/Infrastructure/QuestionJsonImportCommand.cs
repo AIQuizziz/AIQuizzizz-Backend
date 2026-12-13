@@ -20,7 +20,8 @@ public static class QuestionJsonImportCommand
             Console.Error.WriteLine($"Cách dùng: {Name} <file.json> <userId> [folderId]");
             return 2;
         }
-        if (!await CliUser.ImpersonateAsync(app, userId))
+        CliUser.Impersonate(app, userId);
+        if (!await CliUser.ExistsAsync(app, userId))
         {
             return 2;
         }

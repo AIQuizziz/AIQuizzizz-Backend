@@ -28,7 +28,8 @@ public static class WordListImportCommand
             return 2;
         }
 
-        if (!await CliUser.ImpersonateAsync(app, userId))
+        CliUser.Impersonate(app, userId);
+        if (!await CliUser.ExistsAsync(app, userId))
         {
             return 2;
         }
