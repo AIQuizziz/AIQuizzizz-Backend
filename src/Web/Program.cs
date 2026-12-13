@@ -54,10 +54,14 @@ var app = builder.Build();
     MediaKeys.VideoTtl = TimeSpan.FromMinutes(mediaSettings.VideoUrlTtlMinutes);
 }
 
-// Lệnh chạy một lần (không khởi động web): nhập danh sách từ thành bộ thẻ
+// Lệnh chạy một lần (không khởi động web): import-wordlist (danh sách từ thành bộ thẻ), import-questions (JSON câu hỏi thành một bộ)
 if (args.Length > 0 && args[0] == CleanArchitectureBase.Web.Infrastructure.WordListImportCommand.Name)
 {
     return await CleanArchitectureBase.Web.Infrastructure.WordListImportCommand.RunAsync(app, args);
+}
+if (args.Length > 0 && args[0] == CleanArchitectureBase.Web.Infrastructure.QuestionJsonImportCommand.Name)
+{
+    return await CleanArchitectureBase.Web.Infrastructure.QuestionJsonImportCommand.RunAsync(app, args);
 }
 
 // Configure the HTTP request pipeline.

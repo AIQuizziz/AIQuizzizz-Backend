@@ -1,7 +1,5 @@
-using System.Security.Claims;
 using System.Text.Json;
 using CleanArchitectureBase.Application.Common.Interfaces;
-using Microsoft.EntityFrameworkCore;
 using CleanArchitectureBase.Application.WordLists;
 
 namespace CleanArchitectureBase.Web.Infrastructure;
@@ -30,21 +28,13 @@ public static class WordListImportCommand
             return 2;
         }
 
-        // Cột CreatedBy/LastModifiedBy lấy người dùng từ HttpContext: giả lập người dùng đích cho lần chạy này
-        IHttpContextAccessor accessor = app.Services.GetRequiredService<IHttpContextAccessor>();
-        accessor.HttpContext = new DefaultHttpContext
+        if (!await CliUser.ImpersonateAsync(app, userId))
         {
-            User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, userId.ToString()) }, "cli"))
-        };
-
-        using IServiceScope scope = app.Services.CreateScope();
-        IApplicationDbContext db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-        if (!await db.DomainUsers.AnyAsync(u => u.Id == userId))
-        {
-            Console.Error.WriteLine($"Không có người dùng {userId}");
             return 2;
         }
 
+        using IServiceScope scope = app.Services.CreateScope();
+        IApplicationDbContext db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
         WordListImporter importer = new(db,
             scope.ServiceProvider.GetRequiredService<IDictionaryLookupService>(),
             scope.ServiceProvider.GetRequiredService<ITranslationService>());
