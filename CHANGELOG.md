@@ -4,6 +4,9 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Fixed — Lệnh chạy một lần
+- `import-wordlist` / `import-questions` chạy như chưa đăng nhập sau khi tách phần giả lập người dùng ra hàm async (HttpContext nằm trong AsyncLocal, mất khi hàm trả về). `CliUser.Impersonate` giờ là hàm đồng bộ.
+
 ### Added — Lệnh nhập bộ câu hỏi từ JSON
 - `dotnet CleanArchitectureBase.Web.dll import-questions <file.json> <userId> [folderId]`: chạy một lần rồi thoát, tạo một bộ câu hỏi riêng tư từ file JSON định dạng `aiquizzizz/questions` (giống nút Nhập JSON trên web) theo tài khoản `userId`, tùy chọn đưa vào thư mục `folderId`. Đi qua đúng parser và `CreateQuestionSetCommand` như web; một câu lỗi hoặc không có quyền sửa thư mục thì không tạo gì, in lỗi từng câu và thoát mã 1.
 
