@@ -297,6 +297,40 @@ public class WiktapiServiceTests
     }
 
     [Test]
+    public void ParseMeanings_KeepsOneMeaningPerPos_BeforeSecondOfSamePos()
+    {
+        var json = """
+            {"word":"fine","edition":"en","definitions":[
+              {"pos":"adj","lang_code":"en","senses":[{"glosses":["Of superior quality."]}]},
+              {"pos":"noun","lang_code":"en","senses":[{"glosses":["Fine champagne."]}]},
+              {"pos":"noun","lang_code":"en","senses":[{"glosses":["A fee levied as punishment."]}]},
+              {"pos":"noun","lang_code":"en","senses":[{"glosses":["The end of a musical composition."]}]},
+              {"pos":"noun","lang_code":"en","senses":[{"glosses":["A final agreement concerning lands."]}]},
+              {"pos":"verb","lang_code":"en","senses":[{"glosses":["To make finer."]}]}]}
+            """;
+        using var doc = JsonDocument.Parse(json);
+
+        var meanings = WiktapiService.ParseMeanings(doc);
+
+        meanings.Select(m => m.Definition).Should().Equal(
+            "Fine champagne.", "A fee levied as punishment.", "The end of a musical composition.", "To make finer.", "Of superior quality.");
+    }
+
+    [Test]
+    public async Task Lookup_ReturnsCopy_CallerChangesDoNotLeakIntoCache()
+    {
+        var service = Service(new RouteHandler(HouseRoutes));
+
+        var first = await service.LookupAsync("house", "en");
+        first.Entry!.Meanings[0].Translation = "nhà";
+        first.Entry.Meanings.Reverse();
+
+        var second = await service.LookupAsync("house", "en");
+        second.Entry!.Meanings[0].Pos.Should().Be("noun");
+        second.Entry.Meanings.Should().OnlyContain(m => m.Translation == null);
+    }
+
+    [Test]
     public void PickTranslations_TakesFirstWordOfEachSense_ThenFills()
     {
         var json = """

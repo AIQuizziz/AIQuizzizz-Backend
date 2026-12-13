@@ -77,7 +77,7 @@ public partial class WiktapiService : IDictionaryLookupService, ITranslationServ
         word = (word ?? string.Empty).Trim();
         var code = NormalizeLang(lang);
         if (word.Length == 0 || word.Length > 100 || code == null) return DictionaryLookupResult.NotFound;
-        return (await LookupCachedAsync(word, code, cancellationToken))?.Result ?? DictionaryLookupResult.Error;
+        return (await LookupCachedAsync(word, code, cancellationToken))?.Result.Copy() ?? DictionaryLookupResult.Error;
     }
 
     /// <summary>null = lỗi tạm thời (không cache)</summary>
@@ -180,7 +180,7 @@ public partial class WiktapiService : IDictionaryLookupService, ITranslationServ
     ///  1. nghĩa hiếm / cổ / cách viết khác xuống cuối;
     ///  2. dạng biến đổi ("simple past of run", "plural of child") lên đầu: "ran" không mở đầu bằng danh từ hiếm "Yarns coiled on a spun-yarn winch";
     ///  3. danh từ > động từ > tính từ > trạng từ > còn lại (Wiktionary có thể để tính từ trước, vd "nhà" -> "domestic").
-    /// Tối đa MaxMeanings nghĩa.
+    /// Tối đa MaxMeanings nghĩa, mỗi từ loại có ít nhất một nghĩa nếu còn chỗ.
     /// </summary>
     public static List<QFlashcardMeaning> ParseMeanings(JsonDocument doc)
     {
@@ -219,13 +219,16 @@ public partial class WiktapiService : IDictionaryLookupService, ITranslationServ
         }
 
         // OrderBy ổn định: cùng mức ưu tiên giữ thứ tự của Wiktionary
-        return picked
+        var ordered = picked
             .OrderBy(x => x.Demoted)
             .ThenBy(x => !x.FormOf)
             .ThenBy(x => x.Pos)
-            .Select(x => x.Meaning)
-            .Take(FlashcardLimits.MaxMeanings)
             .ToList();
+        // Chọn mỗi từ loại một nghĩa trước rồi mới thêm nghĩa thứ hai cùng từ loại, giữ thứ tự trên khi hiển thị:
+        // "fine" có 4 nhóm danh từ, nếu cắt thẳng thì mất tính từ (nghĩa chính trong Oxford A1)
+        var firstOfPos = ordered.GroupBy(x => x.Meaning.Pos).Select(g => g.First()).ToList();
+        var chosen = firstOfPos.Concat(ordered.Except(firstOfPos)).Take(FlashcardLimits.MaxMeanings).ToHashSet();
+        return ordered.Where(chosen.Contains).Select(x => x.Meaning).ToList();
     }
 
     /// <summary>Nghĩa hiếm / cổ: theo tags, hoặc gloss tự ghi "(obsolete)", "(Now obsolete except…)", "(archaic)"… mà không gắn tag</summary>

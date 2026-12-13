@@ -8,6 +8,8 @@
 
 - Bản dịch lấy từ đầu tiên của mỗi nghĩa trong bảng dịch Wiktionary (tối đa 3 từ) thay vì chỉ một nghĩa: `bill` thành "dự luật, hoá đơn, mỏ" thay vì "dự luật, dự thảo".
 - Định nghĩa bỏ qua nghĩa cổ / hiếm trong cùng nhóm từ loại, kể cả khi Wiktionary chỉ ghi "(Now obsolete…)" trong chữ mà không gắn tag.
+- Định nghĩa giữ mỗi từ loại ít nhất một nghĩa trước khi thêm nghĩa thứ hai cùng từ loại (`fine` không còn mất nghĩa tính từ vì 4 nghĩa danh từ chiếm hết chỗ).
+- Kết quả tra từ trả về bản sao thay vì đối tượng trong cache: trước đây gắn bản dịch vào thẻ này làm bẩn thẻ cùng từ ở bộ khác (`bill` ở B2, `book` ở A2 có bản dịch ở hai nghĩa).
 - `import-wordlist ... --refresh`: tra lại và thay mặt sau của các thẻ đã nhập mà chưa ai sửa (Version = 1), giữ Id nên tiến độ ôn tập còn nguyên.
 
 ### Fixed — Lệnh chạy một lần

@@ -37,7 +37,7 @@ public partial class FreeDictionaryService : IDictionaryLookupService
         if (word.Length == 0 || word.Length > 100 || !LangPattern().IsMatch(lang)) return DictionaryLookupResult.NotFound;
 
         var key = $"dict:{lang}:{word.ToLowerInvariant()}";
-        if (_cache.TryGetValue(key, out DictionaryLookupResult? cached) && cached != null) return cached;
+        if (_cache.TryGetValue(key, out DictionaryLookupResult? cached) && cached != null) return cached.Copy();
 
         try
         {
@@ -58,7 +58,7 @@ public partial class FreeDictionaryService : IDictionaryLookupService
             var entry = Parse(doc.RootElement);
             var result = entry == null ? DictionaryLookupResult.NotFound : DictionaryLookupResult.Found(entry);
             _cache.Set(key, result, entry == null ? NotFoundTtl : FoundTtl);
-            return result;
+            return result.Copy();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
