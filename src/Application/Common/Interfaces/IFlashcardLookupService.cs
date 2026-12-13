@@ -41,6 +41,13 @@ public interface IDictionaryLookupService
 public interface ITranslationService
 {
     Task<string?> TranslateAsync(string text, string fromLang, string toLang, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Bản dịch của một từ theo từ loại (khoá viết thường như QFlashcardMeaning.Pos: noun, verb, adj...).
+    /// null khi nguồn không phân từ loại hoặc không có dữ liệu: người gọi dùng TranslateAsync.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>?> TranslateByPosAsync(string text, string fromLang, string toLang,
+        CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<string, string>?>(null);
 }
 
 public class SentenceTranslationResult

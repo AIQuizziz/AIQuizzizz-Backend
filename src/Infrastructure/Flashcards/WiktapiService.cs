@@ -325,6 +325,36 @@ public partial class WiktapiService : IDictionaryLookupService, ITranslationServ
         return translated;
     }
 
+    /// <summary>Bản dịch theo từ loại từ bảng dịch Wiktionary (chỉ từ tiếng Anh sang ngôn ngữ khác)</summary>
+    public async Task<IReadOnlyDictionary<string, string>?> TranslateByPosAsync(string text, string fromLang, string toLang,
+        CancellationToken cancellationToken = default)
+    {
+        text = (text ?? string.Empty).Trim();
+        var from = NormalizeLang(fromLang);
+        var to = NormalizeLang(toLang);
+        if (text.Length == 0 || text.Length > 100 || from != "en" || to == null || to == "en") return null;
+
+        var key = $"wikt:trpos:{to}:{text}";
+        if (_cache.TryGetValue(key, out IReadOnlyDictionary<string, string>? cached)) return cached;
+
+        var lookup = await LookupCachedAsync(text, "en", cancellationToken);
+        if (lookup == null) return null; // lỗi tạm thời: không cache
+        IReadOnlyDictionary<string, string>? result = null;
+        if (lookup.Headword != null)
+        {
+            var (doc, status) = await GetAsync(WordPath("en", lookup.Headword, "translations", "en"), cancellationToken);
+            if (status == LookupStatus.Error) return null;
+            if (doc != null)
+            {
+                var byPos = PickTranslationsByPos(doc, to);
+                result = byPos.Count == 0 ? null : byPos;
+                doc.Dispose();
+            }
+        }
+        _cache.Set(key, result, result == null ? NotFoundTtl : FoundTtl);
+        return result;
+    }
+
     /// <summary>Nghĩa dùng làm bản dịch: nghĩa đứng đầu theo thứ tự của ParseMeanings</summary>
     public static QFlashcardMeaning? PreferredMeaning(List<QFlashcardMeaning> meanings) => meanings.FirstOrDefault();
 
@@ -333,7 +363,7 @@ public partial class WiktapiService : IDictionaryLookupService, ITranslationServ
     /// (theo thứ tự bảng dịch của Wiktionary), còn chỗ thì thêm các từ khác theo thứ tự đó.
     /// Chỉ lấy một nghĩa thì mất nghĩa thông dụng: "bill" có bảng "draft of a law" (dự luật) đứng trước "invoice" (hoá đơn).
     /// </summary>
-    public static string? PickTranslations(JsonDocument doc, string to)
+    public static string? PickTranslations(JsonDocument doc, string to, string? pos = null)
     {
         if (!doc.RootElement.TryGetProperty("translations", out var groups) || groups.ValueKind != JsonValueKind.Array) return null;
 
@@ -341,6 +371,7 @@ public partial class WiktapiService : IDictionaryLookupService, ITranslationServ
         var senses = new List<(string Sense, List<string> Words)>();
         foreach (var group in groups.EnumerateArray())
         {
+            if (pos != null && !string.Equals(Str(group, "pos"), pos, StringComparison.OrdinalIgnoreCase)) continue;
             if (!group.TryGetProperty("translations", out var items) || items.ValueKind != JsonValueKind.Array) continue;
 
             foreach (var item in items.EnumerateArray())
@@ -367,6 +398,20 @@ public partial class WiktapiService : IDictionaryLookupService, ITranslationServ
             .Take(MaxTranslations)
             .ToList();
         return Clip(string.Join(", ", picked));
+    }
+
+    /// <summary>PickTranslations cho từng từ loại có bản dịch (khoá viết thường)</summary>
+    public static Dictionary<string, string> PickTranslationsByPos(JsonDocument doc, string to)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!doc.RootElement.TryGetProperty("translations", out var groups) || groups.ValueKind != JsonValueKind.Array) return result;
+
+        foreach (var pos in groups.EnumerateArray().Select(g => Str(g, "pos")?.ToLowerInvariant()).Where(p => p != null).Distinct())
+        {
+            var picked = PickTranslations(doc, to, pos);
+            if (picked != null) result[pos!] = picked;
+        }
+        return result;
     }
     //#endregion
 

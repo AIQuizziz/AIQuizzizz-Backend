@@ -17,6 +17,11 @@ public class WordTranslationService : ITranslationService
         _machine = machine;
     }
 
+    /// <summary>Chỉ bảng dịch Wiktionary mới có từ loại; máy dịch không phân biệt nên không dùng ở đây</summary>
+    public Task<IReadOnlyDictionary<string, string>?> TranslateByPosAsync(string text, string fromLang, string toLang,
+        CancellationToken cancellationToken = default) =>
+        _wiktionary.TranslateByPosAsync(text, fromLang, toLang, cancellationToken);
+
     public async Task<string?> TranslateAsync(string text, string fromLang, string toLang, CancellationToken cancellationToken = default)
     {
         var fromDictionary = await _wiktionary.TranslateAsync(text, fromLang, toLang, cancellationToken);

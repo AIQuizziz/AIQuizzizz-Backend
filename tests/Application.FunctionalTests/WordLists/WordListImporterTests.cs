@@ -38,6 +38,13 @@ public class WordListImporterTests : BaseTestFixture
 
         public Task<string?> TranslateAsync(string text, string fromLang, string toLang, CancellationToken cancellationToken = default) =>
             Task.FromResult<string?>($"{Prefix}{text}");
+
+        /// <summary>Bản dịch theo từ loại; null = như nguồn không phân từ loại</summary>
+        public Dictionary<string, string>? ByPos { get; init; }
+
+        public Task<IReadOnlyDictionary<string, string>?> TranslateByPosAsync(string text, string fromLang, string toLang,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<string, string>?>(ByPos);
     }
 
     private static List<WordListWord> Words(int count, string prefix = "w", params string[] pos) =>
@@ -156,6 +163,20 @@ public class WordListImporterTests : BaseTestFixture
         second.Calls.Should().Be(0);
         (await CountAsync<Question>()).Should().Be(10);
         (await CountAsync<Folder>()).Should().Be(3);
+    }
+
+    [Test]
+    public async Task Run_TranslationByPos_GoesToMeaningOfSamePos()
+    {
+        Guid me = await RunAsDefaultUserAsync();
+        // danh sách gốc ghi "verb" nên nghĩa động từ đứng đầu; bản dịch chỉ có cho danh từ
+        WordListImportFile file = File(new WordListLevel { Name = "A2", Words = Words(1, "w", "verb") });
+
+        await Run(me, file, translator: new FakeTranslator { ByPos = new() { ["noun"] = "danh" } });
+
+        Question card = (await QueryListAsync<Question>(q => q)).Single();
+        QTypeLanguageFlashcard data = JsonSerializer.Deserialize<QTypeLanguageFlashcard>(card.DataJson!)!;
+        data.Back.Meanings.Select(m => (m.Pos, m.Translation)).Should().Equal(("verb", null), ("noun", "danh"));
     }
 
     [Test]
