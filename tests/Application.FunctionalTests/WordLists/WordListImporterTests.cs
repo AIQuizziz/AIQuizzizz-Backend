@@ -90,6 +90,27 @@ public class WordListImporterTests : BaseTestFixture
     }
 
     [Test]
+    public void PreferListedPos_PutsFormOfAfterOwnMeaning_WithinListedPos()
+    {
+        List<QFlashcardMeaning> run = new()
+        {
+            new() { Pos = "verb", Definition = "past participle of rin" },
+            new() { Pos = "verb", Definition = "To move forward quickly upon two feet." },
+            new() { Pos = "noun", Definition = "Act or instance of running." }
+        };
+        WordListImporter.PreferListedPos(run, new() { "verb", "noun" }).Select(m => m.Definition).Should().Equal(
+            "To move forward quickly upon two feet.", "Act or instance of running.", "past participle of rin");
+
+        List<QFlashcardMeaning> could = new()
+        {
+            new() { Pos = "verb", Definition = "simple past of can" },
+            new() { Pos = "noun", Definition = "Something that could happen." }
+        };
+        WordListImporter.PreferListedPos(could, new() { "modal verb" }).Select(m => m.Definition).Should().Equal(
+            "simple past of can", "Something that could happen.");
+    }
+
+    [Test]
     public void PreferListedPos_MovesListedPosFirst()
     {
         List<QFlashcardMeaning> meanings = new() { new() { Pos = "noun", Definition = "n" }, new() { Pos = "verb", Definition = "v" } };

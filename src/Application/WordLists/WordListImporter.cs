@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.FolderTest.Service;
 using CleanArchitectureBase.Application.Questions.Utils;
@@ -50,7 +51,7 @@ public class WordListImportReport
 /// Chạy lại được: thư mục/bộ trùng tên thì dùng lại, thẻ trùng mặt trước trong bộ thì bỏ qua.
 /// Chế độ refresh: thẻ có sẵn mà chưa ai sửa (Version = 1) được tra lại và thay mặt sau, giữ Id (tiến độ ôn tập còn nguyên).
 /// </summary>
-public class WordListImporter
+public partial class WordListImporter
 {
     /// <summary>Số câu tối đa mỗi bộ (như giới hạn khi sửa bộ)</summary>
     public const int MaxCardsPerSet = 500;
@@ -322,16 +323,24 @@ public class WordListImporter
 
     private static string? MapPos(string pos) => PosMap.TryGetValue(pos.Trim(), out string? mapped) ? mapped : null;
 
-    /// <summary>Đưa các nghĩa có từ loại nằm trong danh sách gốc lên trước, giữ thứ tự còn lại</summary>
+    /// <summary>
+    /// Đưa các nghĩa có từ loại nằm trong danh sách gốc lên trước; trong mỗi phần, nghĩa dạng biến đổi ("plural of pan",
+    /// "past participle of rin") xuống sau nghĩa gốc: danh sách từ là từ gốc nên "pen", "run" phải mở đầu bằng nghĩa của chính nó.
+    /// Từ chỉ có nghĩa dạng biến đổi ("could" -> "simple past of can") giữ nguyên.
+    /// </summary>
     public static List<QFlashcardMeaning> PreferListedPos(List<QFlashcardMeaning> meanings, List<string> listedPos)
     {
         HashSet<string> wanted = new(listedPos.Select(MapPos).Where(p => p != null).Select(p => p!), StringComparer.OrdinalIgnoreCase);
-        if (wanted.Count == 0) return meanings;
         return meanings
             .Select((m, i) => (m, i))
-            .OrderBy(x => x.m.Pos != null && wanted.Contains(x.m.Pos) ? 0 : 1)
+            .OrderBy(x => wanted.Count == 0 || (x.m.Pos != null && wanted.Contains(x.m.Pos)) ? 0 : 1)
+            .ThenBy(x => FormOfDefinition().IsMatch(x.m.Definition ?? string.Empty) ? 1 : 0)
             .ThenBy(x => x.i)
             .Select(x => x.m)
             .ToList();
     }
+
+    /// <summary>Gloss của nghĩa dạng biến đổi trong Wiktionary: "simple past and past participle of read", "plural of datum"...</summary>
+    [GeneratedRegex(@"^(simple past|past participle|present participle|past tense|plural|third-person singular|comparative|superlative|agent noun|alternative form|alternative spelling|obsolete form|archaic form|obsolete spelling|archaic spelling|nonstandard form|misspelling|eye dialect|pronunciation spelling)[^.]* of ", RegexOptions.IgnoreCase)]
+    private static partial Regex FormOfDefinition();
 }
