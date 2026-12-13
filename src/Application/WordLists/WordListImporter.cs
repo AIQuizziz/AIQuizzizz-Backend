@@ -41,11 +41,14 @@ public class WordListImportReport
     public int CardsSkipped { get; set; }
     public int LookupNotFound { get; set; }
     public int Untranslated { get; set; }
+    /// <summary>Thẻ có sẵn được tra lại và đổi mặt sau (chế độ refresh)</summary>
+    public int CardsRefreshed { get; set; }
 }
 
 /// <summary>
 /// Nhập danh sách từ thành thư mục + bộ thẻ LanguageFlashcard riêng tư của một người (chạy từ dòng lệnh).
 /// Chạy lại được: thư mục/bộ trùng tên thì dùng lại, thẻ trùng mặt trước trong bộ thì bỏ qua.
+/// Chế độ refresh: thẻ có sẵn mà chưa ai sửa (Version = 1) được tra lại và thay mặt sau, giữ Id (tiến độ ôn tập còn nguyên).
 /// </summary>
 public class WordListImporter
 {
@@ -100,7 +103,8 @@ public class WordListImporter
     public static string SetName(string level, int part, int partCount) =>
         partCount == 1 ? level : $"{level} · Phần {part}";
 
-    public async Task<WordListImportReport> RunAsync(Guid userId, WordListImportFile file, Action<string>? log, CancellationToken ct)
+    public async Task<WordListImportReport> RunAsync(Guid userId, WordListImportFile file, Action<string>? log, CancellationToken ct,
+        bool refresh = false)
     {
         if (file.FolderPath.Count == 0) throw new ArgumentException("FolderPath trống");
         WordListImportReport report = new();
@@ -119,7 +123,7 @@ public class WordListImporter
                 string description = $"{string.Join(" › ", file.FolderPath)} — cấp {level.Name}"
                     + (parts.Count > 1 ? $", phần {i + 1}/{parts.Count}" : "") + $" ({parts[i].Count} từ)";
                 QuestionSet set = await EnsureSetAsync(userId, levelFolder, setName, description, report, ct);
-                await AddCardsAsync(set, parts[i], file, level.Name, report, log, ct);
+                await AddCardsAsync(set, parts[i], file, level.Name, refresh, report, log, ct);
                 log?.Invoke($"{setName}: {set.QuestionCount} thẻ");
             }
         }
@@ -177,7 +181,7 @@ public class WordListImporter
     }
 
     private async Task AddCardsAsync(QuestionSet set, List<WordListWord> words, WordListImportFile file, string level,
-        WordListImportReport report, Action<string>? log, CancellationToken ct)
+        bool refresh, WordListImportReport report, Action<string>? log, CancellationToken ct)
     {
         List<Question> current = await _db.Questions
             .Where(q => q.QuestionSetId == set.Id && !q.IsDeleted)
@@ -188,16 +192,25 @@ public class WordListImporter
         List<WordListWord> todo = words.Where(w => !fronts.Contains(w.Word)).ToList();
         report.CardsSkipped += words.Count - todo.Count;
 
+        // Version = 1: chưa ai sửa từ lúc nhập. Thẻ người dùng đã sửa thì giữ nguyên.
+        Dictionary<string, WordListWord> listed = words
+            .GroupBy(w => w.Word, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        List<Question> stale = refresh
+            ? current.Where(q => q.Type == QuestionType.LanguageFlashcard && q.Version == 1 && listed.ContainsKey(q.QuestionText ?? string.Empty)).ToList()
+            : new();
+        List<WordListWord> lookups = todo.Concat(stale.Select(q => listed[q.QuestionText!])).ToList();
+
         using SemaphoreSlim gate = new(LookupConcurrency);
         int done = 0;
-        QTypeLanguageFlashcard[] cards = await Task.WhenAll(todo.Select(async w =>
+        QTypeLanguageFlashcard[] cards = await Task.WhenAll(lookups.Select(async w =>
         {
             await gate.WaitAsync(ct);
             try
             {
                 QTypeLanguageFlashcard card = await BuildCardAsync(w, file, level, report, ct);
                 int n = Interlocked.Increment(ref done);
-                if (n % 100 == 0) log?.Invoke($"  {set.Name}: đã tra {n}/{todo.Count}");
+                if (n % 100 == 0) log?.Invoke($"  {set.Name}: đã tra {n}/{lookups.Count}");
                 return card;
             }
             finally
@@ -222,6 +235,13 @@ public class WordListImporter
             });
             set.QuestionCount += 1;
             report.CardsAdded++;
+        }
+        for (int i = 0; i < stale.Count; i++)
+        {
+            string json = JsonSerializer.Serialize(cards[todo.Count + i]);
+            if (json == stale[i].DataJson) continue;
+            stale[i].DataJson = json;
+            report.CardsRefreshed++;
         }
         await _db.SaveChangesAsync(ct);
     }

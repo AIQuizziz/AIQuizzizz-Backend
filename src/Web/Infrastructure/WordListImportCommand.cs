@@ -5,8 +5,9 @@ using CleanArchitectureBase.Application.WordLists;
 namespace CleanArchitectureBase.Web.Infrastructure;
 
 /// <summary>
-/// Lệnh chạy một lần: <c>dotnet CleanArchitectureBase.Web.dll import-wordlist &lt;file.json&gt; &lt;userId&gt;</c>.
+/// Lệnh chạy một lần: <c>dotnet CleanArchitectureBase.Web.dll import-wordlist &lt;file.json&gt; &lt;userId&gt; [--refresh]</c>.
 /// Ghi thư mục + bộ thẻ vào database theo tài khoản userId rồi thoát (không mở cổng HTTP).
+/// <c>--refresh</c>: tra lại và thay mặt sau của các thẻ đã có mà chưa ai sửa.
 /// </summary>
 public static class WordListImportCommand
 {
@@ -16,7 +17,7 @@ public static class WordListImportCommand
     {
         if (args.Length < 3 || !Guid.TryParse(args[2], out Guid userId))
         {
-            Console.Error.WriteLine($"Cách dùng: {Name} <file.json> <userId>");
+            Console.Error.WriteLine($"Cách dùng: {Name} <file.json> <userId> [--refresh]");
             return 2;
         }
 
@@ -39,7 +40,8 @@ public static class WordListImportCommand
         WordListImporter importer = new(db,
             scope.ServiceProvider.GetRequiredService<IDictionaryLookupService>(),
             scope.ServiceProvider.GetRequiredService<ITranslationService>());
-        WordListImportReport report = await importer.RunAsync(userId, file, Console.WriteLine, CancellationToken.None);
+        bool refresh = args.Skip(3).Contains("--refresh");
+        WordListImportReport report = await importer.RunAsync(userId, file, Console.WriteLine, CancellationToken.None, refresh);
         Console.WriteLine(JsonSerializer.Serialize(report));
         return 0;
     }

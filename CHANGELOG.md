@@ -4,6 +4,12 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Fixed — Nghĩa của thẻ từ vựng
+
+- Bản dịch lấy từ đầu tiên của mỗi nghĩa trong bảng dịch Wiktionary (tối đa 3 từ) thay vì chỉ một nghĩa: `bill` thành "dự luật, hoá đơn, mỏ" thay vì "dự luật, dự thảo".
+- Định nghĩa bỏ qua nghĩa cổ / hiếm trong cùng nhóm từ loại, kể cả khi Wiktionary chỉ ghi "(Now obsolete…)" trong chữ mà không gắn tag.
+- `import-wordlist ... --refresh`: tra lại và thay mặt sau của các thẻ đã nhập mà chưa ai sửa (Version = 1), giữ Id nên tiến độ ôn tập còn nguyên.
+
 ### Fixed — Lệnh chạy một lần
 - `import-wordlist` / `import-questions` chạy như chưa đăng nhập sau khi tách phần giả lập người dùng ra hàm async (HttpContext nằm trong AsyncLocal, mất khi hàm trả về). `CliUser.Impersonate` giờ là hàm đồng bộ.
 
