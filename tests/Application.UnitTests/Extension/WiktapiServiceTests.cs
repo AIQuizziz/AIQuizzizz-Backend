@@ -125,7 +125,7 @@ public class WiktapiServiceTests
 
         var text = await Service(handler).TranslateAsync("house", "en", "vi");
 
-        text.Should().Be("nhà, nhà ở");
+        text.Should().Be("nhà, nghị viện, nhà ở");
         handler.Paths.Should().ContainSingle(p => p.Contains("/translations")).Which.Should().StartWith("/v1/en/word/house/translations?lang=en");
     }
 
@@ -171,7 +171,7 @@ public class WiktapiServiceTests
     {
         var machine = new FakeMachine { Reply = "sự tình cờ may mắn" };
         var wiktionaryHas = new WordTranslationService(Service(new RouteHandler(HouseRoutes)), machine);
-        (await wiktionaryHas.TranslateAsync("house", "en", "vi")).Should().Be("nhà, nhà ở");
+        (await wiktionaryHas.TranslateAsync("house", "en", "vi")).Should().Be("nhà, nghị viện, nhà ở");
         machine.Calls.Should().Be(0, "Wiktionary có bản dịch thì không gọi máy dịch");
 
         var noTranslation = """{"word":"serendipity","edition":"en","translations":[]}""";
@@ -274,6 +274,46 @@ public class WiktapiServiceTests
         meanings.Select(m => m.Definition).Should().Equal(
             "simple past of run", "Yarns coiled on a spun-yarn winch.", "To translate into English.");
         meanings[1].Examples.Should().Equal("A coil of ran.");
+    }
+
+    [Test]
+    public void ParseMeanings_SkipsObsoleteSenseInGroup_EvenWithoutTag()
+    {
+        var json = """
+            {"word":"bill","edition":"en","definitions":[
+              {"pos":"noun","lang_code":"en","senses":[
+                {"glosses":["A written list or inventory. (Now obsolete except in specific senses or set phrases)"]},
+                {"glosses":["A declaration made in writing."],"tags":["obsolete"]},
+                {"glosses":["A draft of a law, presented to a legislature for enactment."]}]},
+              {"pos":"verb","lang_code":"en","senses":[{"glosses":["to peck"],"tags":["obsolete"]}]},
+              {"pos":"verb","lang_code":"en","senses":[{"glosses":["To charge; to send a bill to."],"tags":["transitive"]}]}]}
+            """;
+        using var doc = JsonDocument.Parse(json);
+
+        var meanings = WiktapiService.ParseMeanings(doc);
+
+        meanings.Select(m => m.Definition).Should().Equal(
+            "A draft of a law, presented to a legislature for enactment.", "To charge; to send a bill to.", "to peck");
+    }
+
+    [Test]
+    public void PickTranslations_TakesFirstWordOfEachSense_ThenFills()
+    {
+        var json = """
+            {"word":"bill","edition":"en","translations":[
+              {"pos":"noun","lang_code":"en","translations":[
+                {"lang":"French","code":"fr","sense":"draft of a law","word":"projet de loi"},
+                {"lang":"Vietnamese","code":"vi","sense":"draft of a law","word":"dự luật"},
+                {"lang":"Vietnamese","code":"vi","sense":"draft of a law","word":"dự thảo"},
+                {"lang":"Vietnamese","code":"vi","sense":"invoice","word":"hoá đơn"}]},
+              {"pos":"noun","lang_code":"en","translations":[
+                {"lang":"Vietnamese","code":"vi","sense":"bird's beak","word":"mỏ"}]}]}
+            """;
+        using var doc = JsonDocument.Parse(json);
+
+        WiktapiService.PickTranslations(doc, "vi").Should().Be("dự luật, hoá đơn, mỏ");
+        WiktapiService.PickTranslations(doc, "fr").Should().Be("projet de loi");
+        WiktapiService.PickTranslations(doc, "ko").Should().BeNull();
     }
 
     [Test]

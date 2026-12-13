@@ -34,8 +34,10 @@ public class WordListImporterTests : BaseTestFixture
 
     private sealed class FakeTranslator : ITranslationService
     {
+        public string Prefix { get; init; } = "vi:";
+
         public Task<string?> TranslateAsync(string text, string fromLang, string toLang, CancellationToken cancellationToken = default) =>
-            Task.FromResult<string?>($"vi:{text}");
+            Task.FromResult<string?>($"{Prefix}{text}");
     }
 
     private static List<WordListWord> Words(int count, string prefix = "w", params string[] pos) =>
@@ -49,12 +51,13 @@ public class WordListImporterTests : BaseTestFixture
         Levels = levels.ToList()
     };
 
-    private static async Task<WordListImportReport> Run(Guid userId, WordListImportFile file, FakeDictionary? dictionary = null)
+    private static async Task<WordListImportReport> Run(Guid userId, WordListImportFile file, FakeDictionary? dictionary = null,
+        FakeTranslator? translator = null, bool refresh = false)
     {
         using IServiceScope scope = CreateScope();
         IApplicationDbContext db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-        WordListImporter importer = new(db, dictionary ?? new FakeDictionary(), new FakeTranslator());
-        return await importer.RunAsync(userId, file, null, CancellationToken.None);
+        WordListImporter importer = new(db, dictionary ?? new FakeDictionary(), translator ?? new FakeTranslator());
+        return await importer.RunAsync(userId, file, null, CancellationToken.None, refresh);
     }
 
     [Test]
@@ -153,5 +156,31 @@ public class WordListImporterTests : BaseTestFixture
         second.Calls.Should().Be(0);
         (await CountAsync<Question>()).Should().Be(10);
         (await CountAsync<Folder>()).Should().Be(3);
+    }
+
+    [Test]
+    public async Task Run_Refresh_RebuildsUntouchedCards_KeepsEditedOnesAndIds()
+    {
+        Guid me = await RunAsDefaultUserAsync();
+        WordListImportFile file = File(new WordListLevel { Name = "B1", Words = Words(3) });
+        await Run(me, file);
+
+        List<Question> before = await QueryListAsync<Question>(q => q);
+        Question edited = before.Single(q => q.QuestionText == "w0001");
+        edited.DataJson = edited.DataJson!.Replace("vi:w0001", "tự sửa");
+        await UpdateAsync(edited);
+
+        WordListImportReport report = await Run(me, file, translator: new FakeTranslator { Prefix = "new:" }, refresh: true);
+
+        report.CardsAdded.Should().Be(0);
+        report.CardsRefreshed.Should().Be(2);
+        List<Question> after = await QueryListAsync<Question>(q => q);
+        after.Select(q => q.Id).Should().BeEquivalentTo(before.Select(q => q.Id));
+        after.Single(q => q.QuestionText == "w0000").DataJson.Should().Contain("new:w0000");
+        after.Single(q => q.QuestionText == "w0002").DataJson.Should().Contain("new:w0002");
+        after.Single(q => q.QuestionText == "w0001").DataJson.Should().Contain("tự sửa").And.NotContain("new:");
+
+        // Thẻ vừa làm mới có Version 2 (như đã sửa) nên lần sau không đụng nữa
+        (await Run(me, file, translator: new FakeTranslator { Prefix = "new:" }, refresh: true)).CardsRefreshed.Should().Be(0);
     }
 }

@@ -176,7 +176,7 @@ public partial class WiktapiService : IDictionaryLookupService, ITranslationServ
     };
 
     /// <summary>
-    /// Mỗi từ loại lấy nghĩa đầu tiên có gloss (gloss cuối là nghĩa cụ thể nhất) và một câu ví dụ ngắn (bỏ trích dẫn sách), rồi xếp:
+    /// Mỗi nhóm từ loại lấy nghĩa đầu tiên có gloss mà không cổ / hiếm (gloss cuối là nghĩa cụ thể nhất) và một câu ví dụ ngắn (bỏ trích dẫn sách), rồi xếp:
     ///  1. nghĩa hiếm / cổ / cách viết khác xuống cuối;
     ///  2. dạng biến đổi ("simple past of run", "plural of child") lên đầu: "ran" không mở đầu bằng danh từ hiếm "Yarns coiled on a spun-yarn winch";
     ///  3. danh từ > động từ > tính từ > trạng từ > còn lại (Wiktionary có thể để tính từ trước, vd "nhà" -> "domestic").
@@ -192,29 +192,30 @@ public partial class WiktapiService : IDictionaryLookupService, ITranslationServ
         {
             if (!group.TryGetProperty("senses", out var senses) || senses.ValueKind != JsonValueKind.Array) continue;
 
-            foreach (var sense in senses.EnumerateArray())
+            // Nghĩa đầu tiên không cổ / hiếm của nhóm; cả nhóm đều cổ thì lấy nghĩa đầu (xếp xuống cuối).
+            // Wiktionary xếp nghĩa theo lịch sử, vd "bill": "A written list or inventory. (Now obsolete…)" đứng trước "A draft of a law".
+            List<JsonElement> withGloss = senses.EnumerateArray().Where(x => !string.IsNullOrWhiteSpace(LastString(x, "glosses"))).ToList();
+            if (withGloss.Count == 0) continue;
+            JsonElement sense = withGloss.FirstOrDefault(x => !IsDemoted(x));
+            if (sense.ValueKind == JsonValueKind.Undefined) sense = withGloss[0];
+
+            var gloss = LastString(sense, "glosses")!;
+            var pos = Str(group, "pos")?.ToLowerInvariant();
+            if (!seen.Add($"{pos}|{gloss}")) continue;
+
+            var meaning = new QFlashcardMeaning { Pos = pos, Definition = Clip(gloss) };
+            if (sense.TryGetProperty("examples", out var examples) && examples.ValueKind == JsonValueKind.Array)
             {
-                var gloss = LastString(sense, "glosses");
-                if (string.IsNullOrWhiteSpace(gloss)) continue;
-
-                var pos = Str(group, "pos")?.ToLowerInvariant();
-                if (!seen.Add($"{pos}|{gloss}")) break;
-
-                var meaning = new QFlashcardMeaning { Pos = pos, Definition = Clip(gloss) };
-                if (sense.TryGetProperty("examples", out var examples) && examples.ValueKind == JsonValueKind.Array)
-                {
-                    var example = examples.EnumerateArray()
-                        .Where(IsShortExample)
-                        .Select(x => Str(x, "text"))
-                        .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
-                    if (example != null) meaning.Examples.Add(Clip(example));
-                }
-
-                var tags = Strings(sense, "tags");
-                var posIndex = Array.IndexOf(PosPriority, pos);
-                picked.Add((meaning, tags.Any(DemotedTags.Contains), tags.Contains("form-of"), posIndex < 0 ? PosPriority.Length : posIndex));
-                break; // một nghĩa cho mỗi nhóm từ loại
+                var example = examples.EnumerateArray()
+                    .Where(IsShortExample)
+                    .Select(x => Str(x, "text"))
+                    .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
+                if (example != null) meaning.Examples.Add(Clip(example));
             }
+
+            var posIndex = Array.IndexOf(PosPriority, pos);
+            // một nghĩa cho mỗi nhóm từ loại
+            picked.Add((meaning, IsDemoted(sense), Strings(sense, "tags").Contains("form-of"), posIndex < 0 ? PosPriority.Length : posIndex));
         }
 
         // OrderBy ổn định: cùng mức ưu tiên giữ thứ tự của Wiktionary
@@ -226,6 +227,13 @@ public partial class WiktapiService : IDictionaryLookupService, ITranslationServ
             .Take(FlashcardLimits.MaxMeanings)
             .ToList();
     }
+
+    /// <summary>Nghĩa hiếm / cổ: theo tags, hoặc gloss tự ghi "(obsolete)", "(Now obsolete except…)", "(archaic)"… mà không gắn tag</summary>
+    private static bool IsDemoted(JsonElement sense) =>
+        Strings(sense, "tags").Any(DemotedTags.Contains) || DemotedGloss().IsMatch(LastString(sense, "glosses") ?? string.Empty);
+
+    [GeneratedRegex(@"\((?:now\s+)?(?:obsolete|archaic|dated|rare)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex DemotedGloss();
 
     /// <summary>Câu không ghi type dài hơn mức này coi như trích dẫn</summary>
     private const int MaxUntypedExampleLength = 200;
@@ -317,28 +325,45 @@ public partial class WiktapiService : IDictionaryLookupService, ITranslationServ
     /// <summary>Nghĩa dùng làm bản dịch: nghĩa đứng đầu theo thứ tự của ParseMeanings</summary>
     public static QFlashcardMeaning? PreferredMeaning(List<QFlashcardMeaning> meanings) => meanings.FirstOrDefault();
 
-    /// <summary>Bản dịch sang <paramref name="to"/> của nghĩa đầu tiên có bản dịch (tối đa MaxTranslations, không trùng)</summary>
+    /// <summary>
+    /// Bản dịch sang <paramref name="to"/>, tối đa MaxTranslations từ, không trùng: trước hết từ đầu tiên của MỖI nghĩa có bản dịch
+    /// (theo thứ tự bảng dịch của Wiktionary), còn chỗ thì thêm các từ khác theo thứ tự đó.
+    /// Chỉ lấy một nghĩa thì mất nghĩa thông dụng: "bill" có bảng "draft of a law" (dự luật) đứng trước "invoice" (hoá đơn).
+    /// </summary>
     public static string? PickTranslations(JsonDocument doc, string to)
     {
         if (!doc.RootElement.TryGetProperty("translations", out var groups) || groups.ValueKind != JsonValueKind.Array) return null;
 
+        // Các nghĩa theo thứ tự gặp, mỗi nghĩa một danh sách từ (nhóm từ loại khác nhau có thể trùng tên nghĩa: gộp)
+        var senses = new List<(string Sense, List<string> Words)>();
         foreach (var group in groups.EnumerateArray())
         {
             if (!group.TryGetProperty("translations", out var items) || items.ValueKind != JsonValueKind.Array) continue;
 
-            var matches = items.EnumerateArray()
-                .Where(t => Str(t, "code") == to || Str(t, "lang_code") == to)
-                .Select(t => (Sense: Str(t, "sense") ?? string.Empty, Word: Str(t, "word")))
-                .Where(t => !string.IsNullOrWhiteSpace(t.Word))
-                .ToList();
-            if (matches.Count == 0) continue;
+            foreach (var item in items.EnumerateArray())
+            {
+                if (Str(item, "code") != to && Str(item, "lang_code") != to) continue;
+                var word = Str(item, "word")?.Trim();
+                if (string.IsNullOrWhiteSpace(word)) continue;
 
-            var firstSense = matches[0].Sense;
-            var words = matches.Where(t => t.Sense == firstSense).Select(t => t.Word!.Trim())
-                .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxTranslations).ToList();
-            return Clip(string.Join(", ", words));
+                var sense = Str(item, "sense") ?? string.Empty;
+                var index = senses.FindIndex(x => x.Sense == sense);
+                if (index < 0)
+                {
+                    senses.Add((sense, new List<string>()));
+                    index = senses.Count - 1;
+                }
+                senses[index].Words.Add(word);
+            }
         }
-        return null;
+        if (senses.Count == 0) return null;
+
+        var picked = senses.Select(x => x.Words[0])
+            .Concat(senses.SelectMany(x => x.Words.Skip(1)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaxTranslations)
+            .ToList();
+        return Clip(string.Join(", ", picked));
     }
     //#endregion
 
