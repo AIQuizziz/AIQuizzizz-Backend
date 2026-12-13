@@ -16,6 +16,14 @@ public class DictionaryLookupResult
     public DictionaryEntry? Entry { get; init; }
 
     public static DictionaryLookupResult Found(DictionaryEntry entry) => new() { Status = "found", Entry = entry };
+
+    /// <summary>
+    /// Bản sao sâu để trả cho người gọi: kết quả nằm trong cache, mà người gọi sửa thẳng Meanings (gắn bản dịch, sắp lại).
+    /// Trả chính đối tượng trong cache thì thẻ "bill" ở cấp B2 nhận lại bản dịch đã gắn cho thẻ "bill" ở cấp A1.
+    /// </summary>
+    public DictionaryLookupResult Copy() => Entry == null
+        ? this
+        : new() { Status = Status, Entry = System.Text.Json.JsonSerializer.Deserialize<DictionaryEntry>(System.Text.Json.JsonSerializer.Serialize(Entry))! };
     public static readonly DictionaryLookupResult NotFound = new() { Status = "not_found" };
     public static readonly DictionaryLookupResult Error = new() { Status = "error" };
 }
