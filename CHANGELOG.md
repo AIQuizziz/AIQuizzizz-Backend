@@ -4,6 +4,9 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — Lệnh nhập bộ câu hỏi từ JSON
+- `dotnet CleanArchitectureBase.Web.dll import-questions <file.json> <userId> [folderId]`: chạy một lần rồi thoát, tạo một bộ câu hỏi riêng tư từ file JSON định dạng `aiquizzizz/questions` (giống nút Nhập JSON trên web) theo tài khoản `userId`, tùy chọn đưa vào thư mục `folderId`. Đi qua đúng parser và `CreateQuestionSetCommand` như web; một câu lỗi hoặc không có quyền sửa thư mục thì không tạo gì, in lỗi từng câu và thoát mã 1.
+
 ### Added — Lệnh nhập danh sách từ
 - `dotnet CleanArchitectureBase.Web.dll import-wordlist <file.json> <userId>`: chạy một lần rồi thoát (không mở cổng HTTP), ghi thẳng vào database theo tài khoản `userId`. File có `folderPath` (ví dụ `["TOEIC", "Oxford 3000-5000"]`), `from`/`to`, `sourceUrl`/`sourceTitle` và `levels` (`name`, `words[{word, pos[]}]`).
 - Mỗi cấp thành một thư mục con chứa các bộ `LanguageFlashcard` riêng tư, ≤ 500 thẻ mỗi bộ, chia đều theo thứ tự chữ cái (`A1 · Phần 1`, `A1 · Phần 2`...). Thẻ tra từ điển (WiktAPI) + dịch như Extension; nghĩa đúng từ loại của danh sách được đưa lên trước; tra không được thì chỉ có bản dịch. Chạy lại được: thư mục/bộ/thẻ trùng thì bỏ qua.
