@@ -276,17 +276,22 @@ public class WordListImporter
         }
         card.Lookup = new QFlashcardLookup { Provider = _dictionary.Provider, Status = lookup.Status };
 
-        string? text = await _translator.TranslateAsync(word.Word, file.From, file.To, ct);
-        bool unchanged = string.Equals(text?.Trim(), word.Word, StringComparison.OrdinalIgnoreCase) && card.Back.Meanings.Count == 0;
-        if (!string.IsNullOrWhiteSpace(text) && !unchanged)
+        // Có bản dịch theo từ loại thì gắn vào đúng nghĩa cùng từ loại: "book" động từ không nhận "sách"
+        IReadOnlyDictionary<string, string>? byPos = await _translator.TranslateByPosAsync(word.Word, file.From, file.To, ct);
+        if (!AttachByPos(card.Back.Meanings, byPos))
         {
-            if (card.Back.Meanings.Count == 0)
-                card.Back.Meanings.Add(new QFlashcardMeaning { Pos = word.Pos.Select(MapPos).FirstOrDefault() });
-            card.Back.Meanings[0].Translation = text;
-        }
-        else
-        {
-            report.Untranslated++;
+            string? text = await _translator.TranslateAsync(word.Word, file.From, file.To, ct);
+            bool unchanged = string.Equals(text?.Trim(), word.Word, StringComparison.OrdinalIgnoreCase) && card.Back.Meanings.Count == 0;
+            if (!string.IsNullOrWhiteSpace(text) && !unchanged)
+            {
+                if (card.Back.Meanings.Count == 0)
+                    card.Back.Meanings.Add(new QFlashcardMeaning { Pos = word.Pos.Select(MapPos).FirstOrDefault() });
+                card.Back.Meanings[0].Translation = text;
+            }
+            else
+            {
+                report.Untranslated++;
+            }
         }
 
         List<string> errors = FlashcardNormalizer.Validate(card);
@@ -296,6 +301,23 @@ public class WordListImporter
             card.Back = new QFlashcardBack();
         }
         return FlashcardNormalizer.Normalize(card);
+    }
+
+    /// <summary>
+    /// Gắn bản dịch của mỗi từ loại vào nghĩa ĐẦU TIÊN cùng từ loại. Trả false (không gắn gì) khi không nghĩa nào khớp,
+    /// để người gọi dùng bản dịch chung.
+    /// </summary>
+    public static bool AttachByPos(List<QFlashcardMeaning> meanings, IReadOnlyDictionary<string, string>? byPos)
+    {
+        if (byPos == null || byPos.Count == 0) return false;
+        HashSet<string> used = new(StringComparer.OrdinalIgnoreCase);
+        foreach (QFlashcardMeaning meaning in meanings)
+        {
+            if (meaning.Pos == null || used.Contains(meaning.Pos) || !byPos.TryGetValue(meaning.Pos, out string? text)) continue;
+            meaning.Translation = text;
+            used.Add(meaning.Pos);
+        }
+        return used.Count > 0;
     }
 
     private static string? MapPos(string pos) => PosMap.TryGetValue(pos.Trim(), out string? mapped) ? mapped : null;

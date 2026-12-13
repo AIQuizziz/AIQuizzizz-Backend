@@ -10,6 +10,7 @@
 - Định nghĩa bỏ qua nghĩa cổ / hiếm trong cùng nhóm từ loại, kể cả khi Wiktionary chỉ ghi "(Now obsolete…)" trong chữ mà không gắn tag.
 - Định nghĩa giữ mỗi từ loại ít nhất một nghĩa trước khi thêm nghĩa thứ hai cùng từ loại (`fine` không còn mất nghĩa tính từ vì 4 nghĩa danh từ chiếm hết chỗ).
 - Kết quả tra từ trả về bản sao thay vì đối tượng trong cache: trước đây gắn bản dịch vào thẻ này làm bẩn thẻ cùng từ ở bộ khác (`bill` ở B2, `book` ở A2 có bản dịch ở hai nghĩa).
+- `import-wordlist` gắn bản dịch theo từ loại (bảng dịch Wiktionary có ghi từ loại) vào nghĩa đầu tiên cùng từ loại, thay vì luôn gắn vào nghĩa đầu: `book` (động từ) không còn đi kèm "sách", `fine` (tính từ) không còn đi kèm "tiền phạt".
 - `import-wordlist ... --refresh`: tra lại và thay mặt sau của các thẻ đã nhập mà chưa ai sửa (Version = 1), giữ Id nên tiến độ ôn tập còn nguyên.
 
 ### Fixed — Lệnh chạy một lần

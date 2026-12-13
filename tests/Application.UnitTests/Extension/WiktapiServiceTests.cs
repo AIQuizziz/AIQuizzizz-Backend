@@ -351,6 +351,28 @@ public class WiktapiServiceTests
     }
 
     [Test]
+    public void PickTranslationsByPos_SeparatesNounAndVerb()
+    {
+        var json = """
+            {"word":"book","edition":"en","translations":[
+              {"pos":"noun","lang_code":"en","translations":[
+                {"lang":"Vietnamese","code":"vi","sense":"collection of sheets of paper","word":"sách"},
+                {"lang":"Vietnamese","code":"vi","sense":"major division of a long work","word":"tập"}]},
+              {"pos":"verb","lang_code":"en","translations":[
+                {"lang":"Vietnamese","code":"vi","sense":"to reserve","word":"đặt chỗ"},
+                {"lang":"French","code":"fr","sense":"to reserve","word":"réserver"}]},
+              {"pos":"adj","lang_code":"en","translations":[
+                {"lang":"French","code":"fr","sense":"of a book","word":"livresque"}]}]}
+            """;
+        using var doc = JsonDocument.Parse(json);
+
+        var byPos = WiktapiService.PickTranslationsByPos(doc, "vi");
+
+        byPos.Should().BeEquivalentTo(new Dictionary<string, string> { ["noun"] = "sách, tập", ["verb"] = "đặt chỗ" });
+        WiktapiService.PickTranslations(doc, "vi").Should().Be("sách, tập, đặt chỗ");
+    }
+
+    [Test]
     public async Task Translate_UsesHeadwordChosenByLookup()
     {
         var junior = Definitions("junior", ("noun", "A person who is younger or of lower rank.", Array.Empty<string>()));
