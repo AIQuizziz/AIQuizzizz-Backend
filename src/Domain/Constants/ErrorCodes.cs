@@ -177,4 +177,8 @@ public static class ErrorCodes
     //Review (ôn tập)
     public const string REVIEW_QUESTION_NOT_FOUND = nameof(REVIEW_QUESTION_NOT_FOUND);
     public const string REVIEW_INVALID_SCOPE = nameof(REVIEW_INVALID_SCOPE);
+
+    //Đánh giá chất lượng câu hỏi
+    /// <summary>Câu không tồn tại, đã xoá, là bản sao trong bài thi, thuộc bộ tự luận, hoặc người dùng không xem được bộ</summary>
+    public const string QUESTION_FEEDBACK_NOT_ALLOWED = nameof(QUESTION_FEEDBACK_NOT_ALLOWED);
 }

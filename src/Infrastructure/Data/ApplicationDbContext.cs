@@ -64,6 +64,7 @@ public class ApplicationDbContext : IdentityDbContext<UserAccount,
     public DbSet<UserQuestionReview> UserQuestionReviews => Set<UserQuestionReview>();
     public DbSet<ReviewLog> ReviewLogs => Set<ReviewLog>();
     public DbSet<UserReviewSetting> UserReviewSettings => Set<UserReviewSetting>();
+    public DbSet<QuestionFeedback> QuestionFeedbacks => Set<QuestionFeedback>();
 
     // public override DbSet<ApplicationUserRole> UserRoles { get; set; }
     // public override DbSet<ApplicationRole> Roles { get; set; }
