@@ -1,8 +1,7 @@
-using CleanArchitectureBase.Application.Common.Exceptions;
 using CleanArchitectureBase.Application.QuestionFeedbacks;
 using CleanArchitectureBase.Domain.Constants;
 using CleanArchitectureBase.Domain.Entities;
-using FluentAssertions.Specialized;
+using static CleanArchitectureBase.Application.Command.UnitTests.QuestionFeedbacks.QuestionFeedbackTestHelpers;
 using static CleanArchitectureBase.Application.Command.UnitTests.Testing;
 
 namespace CleanArchitectureBase.Application.Command.UnitTests.QuestionFeedbacks;
@@ -10,47 +9,6 @@ namespace CleanArchitectureBase.Application.Command.UnitTests.QuestionFeedbacks;
 /// <summary>Lưu / đổi / bỏ đánh giá 👍/👎 của một người cho một câu hỏi</summary>
 public class UpsertQuestionFeedbackTests : BaseTestFixture
 {
-    private static async Task<(QuestionSet Set, Question Question)> CreateSetAsync(Guid userId,
-        QuestionSetKind kind = QuestionSetKind.Quiz,
-        QuestionSetVisibilityMode visibility = QuestionSetVisibilityMode.Public)
-    {
-        QuestionSet set = new QuestionSet
-        {
-            Id = Guid.NewGuid(),
-            Name = "Bộ câu hỏi",
-            Kind = kind,
-            CreatedBy = userId,
-            VisibilityMode = visibility
-        };
-        await AddAsync(set);
-        await AddAsync(new QuestionSetUser { UserId = userId, QuestionSetId = set.Id, ShareMode = QuestionSetUserShareMode.Owner });
-
-        Question question = new Question
-        {
-            Id = Guid.NewGuid(),
-            QuestionSetId = set.Id,
-            Type = kind == QuestionSetKind.Essay ? QuestionType.Essay : QuestionType.MultipleChoice,
-            QuestionText = "Câu hỏi",
-            TextFormat = TextFormat.Markdown,
-            DataJson = kind == QuestionSetKind.Essay ? "{}" : "{\"Answer\":\"A\"}"
-        };
-        await AddAsync(question);
-        return (set, question);
-    }
-
-    private static async Task ShouldRejectAsync(Func<Task> action, string errorCode)
-    {
-        ExceptionAssertions<ErrorCodeException> ex = await FluentActions.Invoking(action).Should().ThrowAsync<ErrorCodeException>();
-        ex.Which.Errors.Should().ContainKey(errorCode);
-    }
-
-    private static async Task ShouldBeInvalidAsync(Func<Task> action, string propertyName)
-    {
-        ExceptionAssertions<ErrorCodeException> ex = await FluentActions.Invoking(action).Should().ThrowAsync<ErrorCodeException>();
-        ex.Which.Errors.Should().ContainKey(ErrorCodes.COMMON_INVALID_MODEL);
-        ex.Which.ValidationErrors.Keys.Should().Contain(k => k.StartsWith(propertyName));
-    }
-
     [Test]
     public async Task Upsert_Negative_SavesReasonsNoteAndVersion()
     {
@@ -238,6 +196,41 @@ public class UpsertQuestionFeedbackTests : BaseTestFixture
         result.IsPositive.Should().BeFalse();
         result.Reasons.Should().BeEmpty();
         result.Note.Should().BeNull();
+    }
+
+    [Test]
+    public async Task Upsert_AfterVersionBump_UpdatesQuestionVersion()
+    {
+        Guid userId = await RunAsDefaultUserAsync();
+        (QuestionSet Set, Question Question) quiz = await CreateSetAsync(userId);
+
+        QuestionFeedbackDto first = await SendAsync(new UpsertQuestionFeedbackCommand
+        {
+            QuestionId = quiz.Question.Id,
+            IsPositive = false,
+            Reasons = new List<string> { QuestionFeedbackReasons.WrongAnswer }
+        });
+        first.IsOutdated.Should().BeFalse();
+
+        int newVersion = await BumpVersionAsync(quiz.Question.Id);
+        newVersion.Should().BeGreaterThan(first.QuestionVersion);
+
+        List<QuestionFeedbackDto> mine = await SendAsync(new GetMyQuestionFeedbackQuery
+        {
+            QuestionIds = new List<Guid> { quiz.Question.Id }
+        });
+        mine.Should().ContainSingle().Which.IsOutdated.Should().BeTrue();
+
+        QuestionFeedbackDto second = await SendAsync(new UpsertQuestionFeedbackCommand
+        {
+            QuestionId = quiz.Question.Id,
+            IsPositive = false,
+            Reasons = new List<string> { QuestionFeedbackReasons.WrongAnswer }
+        });
+
+        second.QuestionVersion.Should().Be(newVersion);
+        second.IsOutdated.Should().BeFalse();
+        (await CountAsync<QuestionFeedback>()).Should().Be(1);
     }
 
     [Test]

@@ -4,6 +4,13 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — Đánh giá chất lượng câu hỏi
+- **Dữ liệu** (migration `AddQuestionFeedback`): bảng `QuestionFeedbacks` (mỗi người một dòng cho mỗi câu, khoá `(QuestionId, UserId)`): 👍/👎 (`IsPositive`), lý do (`Reasons`: `wrong_answer`, `bad_translation`, `ambiguous`, `typo`, `other`; chỉ khi 👎, không trùng), ghi chú ≤ 1000 ký tự và `QuestionVersion` (Version của câu lúc chấm).
+- **API `/api/QuestionFeedback`**: `PUT {questionId}` `{ isPositive, reasons, note }` (thêm hoặc đổi đánh giá của mình, ghi lại Version hiện tại của câu); `DELETE {questionId}` (bỏ đánh giá, chưa có thì không làm gì); `GET Mine?questionIds=..&questionIds=..` (đánh giá của mình cho tối đa 500 câu, kèm `isOutdated`); `GET QuestionSet/{questionSetId}/Summary` (số đánh giá chưa xử lý theo từng câu, chỉ chủ bộ hoặc người được sửa).
+- Chỉ chấm được câu chưa xoá của bộ trắc nghiệm (không phải bộ Essay, không phải bản sao trong bài thi) mà mình xem được; ngoài ra trả `QUESTION_FEEDBACK_NOT_ALLOWED`.
+- **"Chưa xử lý"**: một đánh giá còn tính khi `QuestionVersion` bằng Version hiện tại của câu. Câu được sửa (Version tăng) thì đánh giá cũ thành `isOutdated` và rơi khỏi `Summary`; người chấm lưu lại thì Version được cập nhật theo bản mới. `Summary` bỏ câu đã xoá và câu không còn đánh giá chưa xử lý.
+- Mã lỗi mới: `QUESTION_FEEDBACK_NOT_ALLOWED`.
+
 ### Fixed — Nghĩa của thẻ từ vựng
 
 - Bản dịch lấy từ đầu tiên của mỗi nghĩa trong bảng dịch Wiktionary (tối đa 3 từ) thay vì chỉ một nghĩa: `bill` thành "dự luật, hoá đơn, mỏ" thay vì "dự luật, dự thảo".
