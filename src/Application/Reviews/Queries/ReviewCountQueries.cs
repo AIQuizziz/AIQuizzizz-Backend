@@ -239,7 +239,7 @@ public class GetReviewCountsQueryHandler : IRequestHandler<GetReviewCountsQuery,
             : await FolderReviewScope.SetIdsBySubtreeAsync(_context, memberFolderIds, cancellationToken);
 
         List<Guid> allSetIds = setIds.Union(folderSets.Values.SelectMany(x => x)).ToList();
-        IQueryable<Question> scoped = (await _reviewService.ReviewableQuestionsAsync(userId, cancellationToken))
+        IQueryable<Question> scoped = (await _reviewService.ActiveReviewQuestionsAsync(userId, cancellationToken))
             .Where(q => allSetIds.Contains(q.QuestionSetId!.Value));
 
         Dictionary<Guid, int> unstarted = await ReviewCounting.UnstartedBySetAsync(_context, scoped, userId, cancellationToken);
@@ -301,7 +301,7 @@ public class GetReviewDueSummaryQueryHandler : IRequestHandler<GetReviewDueSumma
     {
         Guid userId = _user.UserId!.Value;
         ReviewDayState day = await _reviewService.GetDayStateAsync(userId, _time.GetUtcNow(), cancellationToken);
-        IQueryable<Question> reviewable = await _reviewService.ReviewableQuestionsAsync(userId, cancellationToken);
+        IQueryable<Question> reviewable = await _reviewService.ActiveReviewQuestionsAsync(userId, cancellationToken);
 
         Dictionary<Guid, DueTally> due = await ReviewCounting.DueBySetAsync(_context, reviewable, userId, day.EndUtc, cancellationToken);
 

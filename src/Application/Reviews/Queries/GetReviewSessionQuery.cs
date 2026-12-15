@@ -116,7 +116,7 @@ public class GetReviewSessionQueryHandler : IRequestHandler<GetReviewSessionQuer
             throw new ErrorCodeException(ErrorCodes.REVIEW_INVALID_SCOPE, "Phạm vi ôn tập không hợp lệ");
         }
 
-        IQueryable<Question> scoped = await _reviewService.ReviewableQuestionsAsync(userId, cancellationToken);
+        IQueryable<Question> scoped = await _reviewService.ActiveReviewQuestionsAsync(userId, cancellationToken);
         string? title = null;
         // thứ tự lấy câu mới theo bộ (thư mục: bộ thêm vào trước lấy trước)
         Dictionary<Guid, int> setRank = new Dictionary<Guid, int>();

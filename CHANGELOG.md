@@ -4,6 +4,11 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — Tạm ngưng và hoãn thẻ ôn, API `Flags`
+- `GET /api/Review/Flags?questionSetId=` → `[{ questionId, suspended, buried, isLeech, lapses }]`: cờ đang hiệu lực của chính người dùng cho các câu chưa xoá của một bộ trắc nghiệm (hoãn đã hết hạn coi như không có; `lapses` = số lần quên, 0 nếu chưa có lịch). Cần quyền xem bộ: `QUESTION_SET_NOT_FOUND` / `COMMON_FORBIDDEN` / `QUESTION_SET_KIND_NOT_SUPPORTED` như `Limits`.
+- `PUT /api/Review/Flags` `{ questionIds (1..500), action: "Suspend" | "Unsuspend" | "Bury" | "Unbury" | "ClearLeech" }` (không phân biệt hoa thường) → cờ còn hiệu lực của các câu đó sau thao tác. Hoãn = tới đầu ngày ôn kế tiếp (4 giờ sáng theo múi giờ người dùng). Một câu không ôn được (không tồn tại, đã xoá, không có quyền, bộ Essay) thì cả request trả `REVIEW_QUESTION_NOT_FOUND` và không ghi gì. Không cần gói học. Bỏ leech giữ nguyên `Lapses`.
+- Thẻ đang tạm ngưng hoặc đang hoãn không có trong `GET Session` (mọi scope), `POST Counts`, `GET Due` và không chiếm chỗ hạn mức. Lịch FSRS không đổi: bật lại / hết hoãn thì thẻ tiếp tục đúng lịch cũ. Cờ là của riêng từng người. Dòng `UserQuestionFlags` bị xoá khi không còn cờ hiệu lực.
+
 ### Added — Cờ thẻ ôn (tạm ngưng / hoãn / leech) và cài đặt leech (bảng dữ liệu)
 - Migration `AddQuestionFlags`: bảng `UserQuestionFlags` (khoá `(UserId, QuestionId)`; `SuspendedAt`, `BuriedUntil`, `IsLeech`; xoá user hoặc câu hỏi thì xoá theo) và hai cột mới của `UserReviewSettings`: `LeechThreshold` (mặc định 8) và `LeechAction` (int: 0 = `TagOnly`, 1 = `Suspend`; mặc định 0). Dòng cũ nhận giá trị mặc định. Chưa có API.
 

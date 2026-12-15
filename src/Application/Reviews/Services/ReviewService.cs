@@ -17,17 +17,25 @@ public interface IReviewService
     /// Chưa lọc thẻ từ vựng nháp (không dịch được sang SQL): dùng IsPlayable sau khi đọc.
     /// </summary>
     Task<IQueryable<Question>> ReviewableQuestionsAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>
+    /// Câu đưa vào phiên ôn và bộ đếm: <see cref="ReviewableQuestionsAsync"/> bỏ câu người dùng đang tạm ngưng hoặc đang hoãn
+    /// (tính theo giờ hiện tại). Kiểm quyền chấm/đặt cờ dùng bản không lọc cờ.
+    /// </summary>
+    Task<IQueryable<Question>> ActiveReviewQuestionsAsync(Guid userId, CancellationToken ct);
 }
 
 public class ReviewService : IReviewService
 {
     private readonly IApplicationDbContext _context;
     private readonly IIdentityService _identityService;
+    private readonly TimeProvider _time;
 
-    public ReviewService(IApplicationDbContext context, IIdentityService identityService)
+    public ReviewService(IApplicationDbContext context, IIdentityService identityService, TimeProvider time)
     {
         _context = context;
         _identityService = identityService;
+        _time = time;
     }
 
     public static bool IsPlayable(QuestionType type, string? dataJson)
@@ -84,5 +92,14 @@ public class ReviewService : IReviewService
             || q.QuestionSet.FolderQuestionSets.Any(f => f.Folder != null && !f.Folder.IsDeleted
                                                          && f.Folder.AncestorLinks.Any(c => !c.Ancestor!.IsDeleted
                                                              && c.Ancestor.FolderUsers.Any(u => u.UserId == userId))));
+    }
+
+    public async Task<IQueryable<Question>> ActiveReviewQuestionsAsync(Guid userId, CancellationToken ct)
+    {
+        IQueryable<Question> questions = await ReviewableQuestionsAsync(userId, ct);
+        DateTimeOffset now = _time.GetUtcNow();
+
+        return questions.Where(q => !_context.UserQuestionFlags.Any(f => f.UserId == userId && f.QuestionId == q.Id
+                                                                         && (f.SuspendedAt != null || f.BuriedUntil > now)));
     }
 }

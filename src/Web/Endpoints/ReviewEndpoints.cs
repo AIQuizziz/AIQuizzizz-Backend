@@ -1,5 +1,6 @@
 using CleanArchitectureBase.Application.Common.Models;
 using CleanArchitectureBase.Application.Reviews.Commands;
+using CleanArchitectureBase.Application.Reviews.Flags;
 using CleanArchitectureBase.Application.Reviews.Limits;
 using CleanArchitectureBase.Application.Reviews.Queries;
 using CleanArchitectureBase.Application.Reviews.Settings;
@@ -19,6 +20,8 @@ public class ReviewEndpoints : EndpointGroupBase
         group.MapPut(UpdateReviewSetting, "Settings");
         group.MapGet(GetReviewLimit, "Limits");
         group.MapPut(UpdateReviewLimit, "Limits");
+        group.MapGet(GetReviewFlags, "Flags");
+        group.MapPut(UpdateReviewFlags, "Flags");
         group.MapPost(GetReviewCounts, "Counts");
         group.MapGet(GetReviewDueSummary, "Due");
         group.MapGet(GetReviewSession, "Session");
@@ -47,6 +50,18 @@ public class ReviewEndpoints : EndpointGroupBase
     public async Task<Ok<ApiResponse<ReviewLimitDto>>> UpdateReviewLimit([FromBody] UpdateReviewLimitCommand command, ISender sender)
     {
         ReviewLimitDto result = await sender.Send(command);
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<List<ReviewFlagDto>>>> GetReviewFlags(ISender sender, [FromQuery] Guid questionSetId)
+    {
+        List<ReviewFlagDto> result = await sender.Send(new GetReviewFlagsQuery { QuestionSetId = questionSetId });
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<List<ReviewFlagDto>>>> UpdateReviewFlags([FromBody] UpdateReviewFlagsCommand command, ISender sender)
+    {
+        List<ReviewFlagDto> result = await sender.Send(command);
         return result.ToOk();
     }
 
