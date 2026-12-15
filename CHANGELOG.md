@@ -4,6 +4,9 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — `import-wordlist` chế độ bộ phẳng
+- File nhập có `"flat": true`: mỗi mục trong `Levels` thành một bộ đặt thẳng trong thư mục cuối của `FolderPath` (không tạo thư mục con theo cấp, không chia phần), thẻ giữ thứ tự như trong danh sách; mục quá 500 từ thì báo lỗi. Dùng cho sách chia theo bài (ETS "LC Test 01"…).
+
 ### Added — Đánh giá chất lượng câu hỏi
 - **Dữ liệu** (migration `AddQuestionFeedback`): bảng `QuestionFeedbacks` (mỗi người một dòng cho mỗi câu, khoá `(QuestionId, UserId)`): 👍/👎 (`IsPositive`), lý do (`Reasons`: `wrong_answer`, `bad_translation`, `ambiguous`, `typo`, `other`; chỉ khi 👎, không trùng), ghi chú ≤ 1000 ký tự và `QuestionVersion` (Version của câu lúc chấm).
 - **API `/api/QuestionFeedback`**: `PUT {questionId}` `{ isPositive, reasons, note }` (thêm hoặc đổi đánh giá của mình, ghi lại Version hiện tại của câu); `DELETE {questionId}` (bỏ đánh giá, chưa có thì không làm gì); `GET Mine?questionIds=..&questionIds=..` (đánh giá của mình cho tối đa 500 câu, kèm `isOutdated`); `GET QuestionSet/{questionSetId}/Summary` (số đánh giá chưa xử lý theo từng câu, chỉ chủ bộ hoặc người được sửa).

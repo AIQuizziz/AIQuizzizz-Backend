@@ -19,6 +19,11 @@ public class WordListImportFile
     public string? SourceUrl { get; set; }
     public string? SourceTitle { get; set; }
     public List<WordListLevel> Levels { get; set; } = new();
+    /// <summary>
+    /// true: mỗi Level là một bộ đặt thẳng trong thư mục cuối của FolderPath (không tạo thư mục con theo cấp, không chia phần,
+    /// tối đa MaxCardsPerSet từ), thẻ giữ thứ tự như trong danh sách. Dùng cho sách chia theo bài (ví dụ ETS "LC Test 01").
+    /// </summary>
+    public bool Flat { get; set; }
 }
 
 public class WordListLevel
@@ -80,10 +85,7 @@ public partial class WordListImporter
     /// <summary>Chia danh sách theo thứ tự chữ cái thành ít phần nhất có thể, mỗi phần ≤ max, các phần đều nhau</summary>
     public static List<List<WordListWord>> SplitEvenly(IEnumerable<WordListWord> words, int max)
     {
-        List<WordListWord> sorted = words
-            .GroupBy(w => w.Word.Trim(), StringComparer.OrdinalIgnoreCase)
-            .Select(g => new WordListWord { Word = g.First().Word.Trim(), Pos = g.SelectMany(w => w.Pos).Distinct().ToList() })
-            .Where(w => w.Word.Length > 0)
+        List<WordListWord> sorted = MergeDuplicates(words)
             .OrderBy(w => w.Word, StringComparer.OrdinalIgnoreCase)
             .ToList();
         List<List<WordListWord>> parts = new();
@@ -101,6 +103,14 @@ public partial class WordListImporter
         return parts;
     }
 
+    /// <summary>Gộp từ trùng (không phân biệt hoa thường, bỏ khoảng trắng hai đầu) và từ loại của chúng, giữ thứ tự lần xuất hiện đầu</summary>
+    public static List<WordListWord> MergeDuplicates(IEnumerable<WordListWord> words) =>
+        words
+            .GroupBy(w => w.Word.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => new WordListWord { Word = g.First().Word.Trim(), Pos = g.SelectMany(w => w.Pos).Distinct().ToList() })
+            .Where(w => w.Word.Length > 0)
+            .ToList();
+
     public static string SetName(string level, int part, int partCount) =>
         partCount == 1 ? level : $"{level} · Phần {part}";
 
@@ -113,6 +123,22 @@ public partial class WordListImporter
         Guid? parent = null;
         foreach (string name in file.FolderPath)
             parent = await EnsureFolderAsync(userId, parent, name, report, ct);
+
+        if (file.Flat)
+        {
+            Guid folder = parent!.Value;
+            foreach (WordListLevel level in file.Levels)
+            {
+                List<WordListWord> words = MergeDuplicates(level.Words);
+                if (words.Count > MaxCardsPerSet)
+                    throw new ArgumentException($"{level.Name}: {words.Count} từ, quá {MaxCardsPerSet} từ cho một bộ");
+                string description = $"{string.Join(" › ", file.FolderPath)} — {level.Name} ({words.Count} từ)";
+                QuestionSet set = await EnsureSetAsync(userId, folder, level.Name, description, report, ct);
+                await AddCardsAsync(set, words, file, level.Name, refresh, report, log, ct);
+                log?.Invoke($"{level.Name}: {set.QuestionCount} thẻ");
+            }
+            return report;
+        }
 
         foreach (WordListLevel level in file.Levels)
         {
