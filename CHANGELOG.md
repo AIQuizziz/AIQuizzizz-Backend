@@ -4,6 +4,9 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — Cờ thẻ ôn (tạm ngưng / hoãn / leech) và cài đặt leech (bảng dữ liệu)
+- Migration `AddQuestionFlags`: bảng `UserQuestionFlags` (khoá `(UserId, QuestionId)`; `SuspendedAt`, `BuriedUntil`, `IsLeech`; xoá user hoặc câu hỏi thì xoá theo) và hai cột mới của `UserReviewSettings`: `LeechThreshold` (mặc định 8) và `LeechAction` (int: 0 = `TagOnly`, 1 = `Suspend`; mặc định 0). Dòng cũ nhận giá trị mặc định. Chưa có API.
+
 ### Changed — Phiên ôn và bộ đếm tôn trọng hạn mức theo thư mục/bộ
 - `GET /api/Review/Session`: ôn thư mục X áp hạn mức của X và mọi thư mục/bộ trong cây con (thư mục phía trên X không tính); ôn bộ S áp hạn mức của S; `scope=Due` chỉ áp hạn mức lượt ôn của từng bộ. Hạn mức chung luôn là trần cuối. Lượt chấm hôm nay của một bộ trừ vào bộ đó và mọi thư mục chứa nó (bộ trùng trong cây con tính một lần). Bộ nằm ở nhiều thư mục con chỉ trừ theo thư mục chứa đầu tiên. `NewRemaining`/`ReviewRemaining` là phần còn lại hiệu lực của gốc phiên (min của gốc và chung).
 - `POST /api/Review/Counts` và `GET /api/Review/Due` dùng cùng cách phân bổ nên số trên ô bộ/thư mục khớp số thẻ phiên đưa ra (khi chưa chạm trần 50 thẻ). Câu đang học/học lại vẫn không bị hạn mức. Không đặt hạn mức riêng thì kết quả như trước.

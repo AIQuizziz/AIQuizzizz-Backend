@@ -1472,6 +1472,30 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                     b.ToTable("DomainUsers");
                 });
 
+            modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.UserQuestionFlag", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("BuriedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsLeech")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("SuspendedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "QuestionId");
+
+                    b.HasIndex("QuestionId");
+
+                    b.ToTable("UserQuestionFlags");
+                });
+
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.UserQuestionReview", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1582,6 +1606,16 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                 {
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
+
+                    b.Property<int>("LeechAction")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("LeechThreshold")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(8);
 
                     b.Property<int>("MaxReviewsPerDay")
                         .HasColumnType("integer");
@@ -2617,6 +2651,23 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("AvatarMedia");
+                });
+
+            modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.UserQuestionFlag", b =>
+                {
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.Question", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Question");
                 });
 
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.UserQuestionReview", b =>
