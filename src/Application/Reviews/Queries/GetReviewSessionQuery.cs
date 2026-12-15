@@ -7,6 +7,7 @@ using CleanArchitectureBase.Application.Questions.Dtos;
 using CleanArchitectureBase.Application.QuestionSets;
 using CleanArchitectureBase.Application.QuestionSets.Services;
 using CleanArchitectureBase.Application.Reviews.Fsrs;
+using CleanArchitectureBase.Application.Reviews.Limits;
 using CleanArchitectureBase.Application.Reviews.Services;
 using CleanArchitectureBase.Domain.Constants;
 using CleanArchitectureBase.Domain.Entities;
@@ -168,6 +169,15 @@ public class GetReviewSessionQueryHandler : IRequestHandler<GetReviewSessionQuer
         DateTimeOffset now = _time.GetUtcNow();
         ReviewDayState day = await _reviewService.GetDayStateAsync(userId, now, cancellationToken);
 
+        // Hạn mức: gốc thư mục áp hạn mức của cây con; gốc bộ và Due chỉ áp hạn mức bộ (đường [bộ]) và hạn mức chung
+        Guid? rootFolderId = scope == ReviewScopeKind.Folder ? request.Id : null;
+        ReviewLimitLoader limits = await ReviewLimitLoader.LoadAsync(_context, userId, day,
+            rootFolderId == null ? Array.Empty<Guid>() : new[] { rootFolderId.Value }, cancellationToken);
+        (ReviewQuota newQuota, ReviewQuota reviewQuota) = limits.QuotasFor(rootFolderId, includeFolderLimits: rootFolderId != null);
+        IReadOnlyList<Guid> rootPath = scope == ReviewScopeKind.Due ? Array.Empty<Guid>() : new[] { request.Id!.Value };
+        int newRemaining = newQuota.RemainingFor(rootPath);
+        int reviewRemaining = reviewQuota.RemainingFor(rootPath);
+
         IQueryable<UserQuestionReview> dueRows = _context.UserQuestionReviews
             .Where(r => r.UserId == userId && r.Due < day.EndUtc && scoped.Any(q => q.Id == r.QuestionId));
 
@@ -180,20 +190,26 @@ public class GetReviewSessionQueryHandler : IRequestHandler<GetReviewSessionQuer
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
-        int reviewTake = Math.Min(day.ReviewRemaining, MaxCards - learning.Count);
-        List<UserQuestionReview> reviews = reviewTake <= 0
-            ? new List<UserQuestionReview>()
-            : await dueRows
-                .Where(r => r.State == ReviewState.Review)
-                .OrderBy(r => r.Due).ThenBy(r => r.QuestionId)
-                .Take(reviewTake)
-                .AsNoTracking()
-                .ToListAsync(cancellationToken);
+        List<UserQuestionReview> reviews = await PickReviewsAsync(scoped, userId, day.EndUtc, rootFolderId, limits,
+            reviewQuota, MaxCards - learning.Count, cancellationToken);
 
-        int newTake = scope == ReviewScopeKind.Due ? 0 : Math.Min(day.NewRemaining, MaxCards - learning.Count - reviews.Count);
-        List<Guid> newIds = newTake <= 0
-            ? new List<Guid>()
-            : await PickNewAsync(scoped, userId, setRank, newTake, cancellationToken);
+        int newSlots = scope == ReviewScopeKind.Due ? 0 : MaxCards - learning.Count - reviews.Count;
+        List<Guid> newIds = new List<Guid>();
+        if (newSlots > 0 && newRemaining > 0)
+        {
+            foreach ((Guid id, Guid setId) in await PickNewAsync(scoped, userId, setRank, cancellationToken))
+            {
+                if (newIds.Count >= newSlots)
+                {
+                    break;
+                }
+
+                if (newQuota.TryTake(limits.PathFor(rootFolderId, setId)))
+                {
+                    newIds.Add(id);
+                }
+            }
+        }
 
         List<Guid> allIds = learning.Select(r => r.QuestionId).Concat(reviews.Select(r => r.QuestionId)).Concat(newIds).ToList();
         Dictionary<Guid, Question> questions = await _context.Questions
@@ -232,16 +248,102 @@ public class GetReviewSessionQueryHandler : IRequestHandler<GetReviewSessionQuer
         return new ReviewSessionDto
         {
             Cards = learningCards.Concat(Interleave(reviewCards, newCards)).ToList(),
-            NewRemaining = day.NewRemaining,
-            ReviewRemaining = day.ReviewRemaining,
+            NewRemaining = newRemaining,
+            ReviewRemaining = reviewRemaining,
             DayEndUtc = day.EndUtc,
             Title = title
         };
     }
 
-    /// <summary>Câu mới chơi được, chưa có lịch, theo thứ tự bộ rồi thứ tự câu trong bộ.</summary>
-    private async Task<List<Guid>> PickNewAsync(IQueryable<Question> scoped, Guid userId, Dictionary<Guid, int> setRank,
-        int take, CancellationToken ct)
+    /// <summary>
+    /// Câu ôn đến hạn qua hạn mức, quá hạn lâu nhất trước. Ứng viên lấy mỗi bộ tối đa <see cref="MaxCards"/> câu: thẻ một bộ
+    /// được nhận luôn là đoạn đầu danh sách của bộ đó và phiên nhận tối đa <see cref="MaxCards"/> thẻ, nên đủ để ra đúng
+    /// như khi lấy hết. Thẻ từ vựng nháp bỏ trước khi qua hạn mức, như bộ đếm.
+    /// </summary>
+    private async Task<List<UserQuestionReview>> PickReviewsAsync(IQueryable<Question> scoped, Guid userId,
+        DateTimeOffset dayEndUtc, Guid? rootFolderId, ReviewLimitLoader limits, ReviewQuota quota, int slots,
+        CancellationToken ct)
+    {
+        if (slots <= 0 || quota.GlobalRemaining <= 0)
+        {
+            return new List<UserQuestionReview>();
+        }
+
+        var due = _context.UserQuestionReviews
+            .Where(r => r.UserId == userId && r.Due < dayEndUtc && r.State == ReviewState.Review)
+            .Join(scoped, r => r.QuestionId, q => q.Id, (r, q) => new
+            {
+                r.QuestionId,
+                SetId = q.QuestionSetId!.Value,
+                r.Due,
+                q.Type,
+                DataJson = q.Type == QuestionType.LanguageFlashcard ? q.DataJson : null
+            });
+
+        if (!quota.HasNodeLimits)
+        {
+            // Không có hạn mức theo nút: một truy vấn như trước khi có hạn mức (quá hạn lâu nhất trước, lấy đủ số chỗ trống
+            // và hạn mức chung). Thẻ từ vựng nháp bỏ không tính chỗ; nếu bỏ mất thì lấy thêm đúng số đã bỏ.
+            int want = Math.Min(slots, quota.GlobalRemaining);
+            int take = want;
+            while (true)
+            {
+                var rows = await due.OrderBy(x => x.Due).ThenBy(x => x.QuestionId).Take(take).ToListAsync(ct);
+                var playable = rows.Where(c => ReviewService.IsPlayable(c.Type, c.DataJson)).ToList();
+                if (playable.Count >= want || rows.Count < take)
+                {
+                    List<Guid> ids = playable.Take(want).Select(c => c.QuestionId).ToList();
+                    quota.TakeMany(Array.Empty<Guid>(), ids.Count);
+                    return await LoadReviewRowsAsync(userId, ids, ct);
+                }
+
+                take = want + (rows.Count - playable.Count);
+            }
+        }
+
+        // mỗi bộ tối đa MaxCards câu (LATERAL theo từng bộ có câu đến hạn)
+        var candidates = await due
+            .Select(x => x.SetId)
+            .Distinct()
+            .SelectMany(setId => due.Where(x => x.SetId == setId).OrderBy(x => x.Due).ThenBy(x => x.QuestionId).Take(MaxCards))
+            .ToListAsync(ct);
+
+        List<Guid> picked = new List<Guid>();
+        foreach (var candidate in candidates
+                     .Where(c => ReviewService.IsPlayable(c.Type, c.DataJson))
+                     .OrderBy(c => c.Due).ThenBy(c => c.QuestionId))
+        {
+            if (picked.Count >= slots)
+            {
+                break;
+            }
+
+            if (quota.TryTake(limits.PathFor(rootFolderId, candidate.SetId)))
+            {
+                picked.Add(candidate.QuestionId);
+            }
+        }
+
+        return await LoadReviewRowsAsync(userId, picked, ct);
+    }
+
+    private async Task<List<UserQuestionReview>> LoadReviewRowsAsync(Guid userId, List<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0)
+        {
+            return new List<UserQuestionReview>();
+        }
+
+        Dictionary<Guid, UserQuestionReview> rows = await _context.UserQuestionReviews
+            .Where(r => r.UserId == userId && ids.Contains(r.QuestionId))
+            .AsNoTracking()
+            .ToDictionaryAsync(r => r.QuestionId, ct);
+        return ids.Where(rows.ContainsKey).Select(id => rows[id]).ToList();
+    }
+
+    /// <summary>Câu mới chơi được, chưa có lịch, theo thứ tự bộ rồi thứ tự câu trong bộ (chưa cắt theo hạn mức).</summary>
+    private async Task<List<(Guid Id, Guid SetId)>> PickNewAsync(IQueryable<Question> scoped, Guid userId,
+        Dictionary<Guid, int> setRank, CancellationToken ct)
     {
         var candidates = await scoped
             .Where(q => !_context.UserQuestionReviews.Any(r => r.UserId == userId && r.QuestionId == q.Id))
@@ -253,8 +355,7 @@ public class GetReviewSessionQueryHandler : IRequestHandler<GetReviewSessionQuer
             .OrderBy(c => setRank.GetValueOrDefault(c.SetId, int.MaxValue))
             .ThenBy(c => c.SetId)
             .ThenBy(c => c.Order).ThenBy(c => c.Created).ThenBy(c => c.Id)
-            .Take(take)
-            .Select(c => c.Id)
+            .Select(c => (c.Id, c.SetId))
             .ToList();
     }
 

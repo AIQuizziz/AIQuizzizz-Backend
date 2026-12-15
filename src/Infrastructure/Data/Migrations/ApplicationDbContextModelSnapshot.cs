@@ -946,6 +946,45 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                     b.ToTable("QuestionSetUsers");
                 });
 
+            modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.ReviewLimit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("FolderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("MaxReviewsPerDay")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("NewCardsPerDay")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("QuestionSetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FolderId");
+
+                    b.HasIndex("QuestionSetId");
+
+                    b.HasIndex("UserId", "FolderId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "QuestionSetId")
+                        .IsUnique();
+
+                    b.ToTable("ReviewLimits", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReviewLimits_Target", "(\"FolderId\" IS NULL) <> (\"QuestionSetId\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.ReviewLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2363,6 +2402,29 @@ namespace CleanArchitectureBase.Infrastructure.Data.Migrations
                     b.Navigation("QuestionSet");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.ReviewLimit", b =>
+                {
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.Folder", "Folder")
+                        .WithMany()
+                        .HasForeignKey("FolderId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.QuestionSet", "QuestionSet")
+                        .WithMany()
+                        .HasForeignKey("QuestionSetId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("CleanArchitectureBase.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Folder");
+
+                    b.Navigation("QuestionSet");
                 });
 
             modelBuilder.Entity("CleanArchitectureBase.Domain.Entities.ReviewLog", b =>

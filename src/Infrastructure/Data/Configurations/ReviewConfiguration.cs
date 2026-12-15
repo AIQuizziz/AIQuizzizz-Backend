@@ -60,3 +60,33 @@ public class UserReviewSettingConfiguration : IEntityTypeConfiguration<UserRevie
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public class ReviewLimitConfiguration : IEntityTypeConfiguration<ReviewLimit>
+{
+    public void Configure(EntityTypeBuilder<ReviewLimit> builder)
+    {
+        builder.ToTable("ReviewLimits", t => t.HasCheckConstraint(
+            "CK_ReviewLimits_Target",
+            "(\"FolderId\" IS NULL) <> (\"QuestionSetId\" IS NULL)"));
+
+        builder.HasKey(x => x.Id);
+        // Npgsql coi NULL khác nhau nên hai index unique độc lập không đụng nhau.
+        builder.HasIndex(x => new { x.UserId, x.FolderId }).IsUnique();
+        builder.HasIndex(x => new { x.UserId, x.QuestionSetId }).IsUnique();
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.Folder)
+            .WithMany()
+            .HasForeignKey(x => x.FolderId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.QuestionSet)
+            .WithMany()
+            .HasForeignKey(x => x.QuestionSetId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

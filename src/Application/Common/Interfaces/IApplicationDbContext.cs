@@ -46,6 +46,7 @@ public interface
     public DbSet<UserQuestionReview> UserQuestionReviews { get; }
     public DbSet<ReviewLog> ReviewLogs { get; }
     public DbSet<UserReviewSetting> UserReviewSettings { get; }
+    public DbSet<ReviewLimit> ReviewLimits { get; }
     public DbSet<QuestionFeedback> QuestionFeedbacks { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
