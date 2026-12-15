@@ -311,17 +311,19 @@ public class GetReviewDueSummaryQueryHandler : IRequestHandler<GetReviewDueSumma
 
         // Bộ còn việc: có câu đang học, hoặc có câu ôn mà hạn mức của bộ và hạn mức chung (trước khi phân bổ) còn chỗ
         int setCount = 0;
-        int total = 0;
         foreach ((Guid setId, DueTally tally) in due)
         {
-            IReadOnlyList<Guid> path = limits.PathFor(null, setId);
-            if (tally.Learning > 0 || (tally.Review > 0 && reviewQuota.RemainingFor(path) > 0))
+            if (tally.Learning > 0 || (tally.Review > 0 && reviewQuota.RemainingFor(limits.PathFor(null, setId)) > 0))
             {
                 setCount++;
             }
+        }
 
-            // TakeMany trừ hạn mức chung nên lượt ôn của bộ sau chỉ nhận phần còn lại
-            total += tally.Learning + reviewQuota.TakeMany(path, tally.Review);
+        // phân bổ sau khi đếm bộ: TakeMany trừ hạn mức chung nên lượt ôn của bộ sau chỉ nhận phần còn lại
+        int total = 0;
+        foreach ((Guid setId, DueTally tally) in due)
+        {
+            total += tally.Learning + reviewQuota.TakeMany(limits.PathFor(null, setId), tally.Review);
         }
 
         return new ReviewDueSummaryDto { Due = total, SetCount = setCount };

@@ -297,4 +297,27 @@ public class ReviewLimitScopeTests : BaseTestFixture
         folderSession.Cards.Should().ContainSingle().Which.Question.Id.Should().Be(qa[4].Id);
         folderSession.ReviewRemaining.Should().Be(1);
     }
+
+    [Test]
+    public async Task DueSummary_SetCountIgnoresAllocationOrder()
+    {
+        SetUtcNow(Now);
+        Guid me = await RunAsUserWithPlanAsync();
+        await AddAsync(new UserReviewSetting { UserId = me, MaxReviewsPerDay = 5 });
+        QuestionSet a = await ReviewTestData.CreateSetAsync(me, 5, name: "A");
+        QuestionSet b = await ReviewTestData.CreateSetAsync(me, 3, name: "B");
+        foreach (QuestionSet set in new[] { a, b })
+        {
+            List<Question> questions = await QuestionsOf(set);
+            for (int i = 0; i < questions.Count; i++)
+            {
+                await ReviewTestData.AddReviewAsync(me, questions[i].Id, ReviewState.Review, Now.AddDays(-1 - i));
+            }
+        }
+
+        ReviewDueSummaryDto summary = await SendAsync(new GetReviewDueSummaryQuery());
+
+        summary.Due.Should().Be(5);
+        summary.SetCount.Should().Be(2);
+    }
 }
