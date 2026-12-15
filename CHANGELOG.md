@@ -4,6 +4,9 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — API hạn mức ôn tập theo thư mục/bộ
+- `GET /api/Review/Limits?folderId=|questionSetId=` và `PUT /api/Review/Limits` (body `{ folderId?, questionSetId?, newCardsPerDay?, maxReviewsPerDay? }`): đọc/đặt hạn mức riêng của chính người dùng cho một thư mục hoặc một bộ trắc nghiệm. Đúng một trong hai id; mỗi giá trị null hoặc 0..9999 (null = dùng hạn mức chung); cả hai null thì xoá dòng. Thư mục cần có quyền hiệu lực (mọi mức, kể cả kế thừa) nếu không `FOLDER_NOT_FOUND`; bộ cần xem được và là bộ trắc nghiệm. Hạn mức theo từng người, thư mục chia sẻ không ảnh hưởng người khác.
+
 ### Added — Hạn mức ôn tập theo thư mục/bộ (bảng dữ liệu)
 - Migration `AddReviewLimit`: bảng `ReviewLimits` (hạn mức riêng của một người cho một thư mục hoặc một bộ câu hỏi: `NewCardsPerDay`, `MaxReviewsPerDay`, null = dùng hạn mức chung). Unique `(UserId, FolderId)` và `(UserId, QuestionSetId)`; check `CK_ReviewLimits_Target` bắt buộc đúng một trong `FolderId`/`QuestionSetId`; xoá user, thư mục hoặc bộ thì xoá theo.
 

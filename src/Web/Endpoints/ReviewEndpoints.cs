@@ -1,5 +1,6 @@
 using CleanArchitectureBase.Application.Common.Models;
 using CleanArchitectureBase.Application.Reviews.Commands;
+using CleanArchitectureBase.Application.Reviews.Limits;
 using CleanArchitectureBase.Application.Reviews.Queries;
 using CleanArchitectureBase.Application.Reviews.Settings;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -16,6 +17,8 @@ public class ReviewEndpoints : EndpointGroupBase
 
         group.MapGet(GetReviewSetting, "Settings");
         group.MapPut(UpdateReviewSetting, "Settings");
+        group.MapGet(GetReviewLimit, "Limits");
+        group.MapPut(UpdateReviewLimit, "Limits");
         group.MapPost(GetReviewCounts, "Counts");
         group.MapGet(GetReviewDueSummary, "Due");
         group.MapGet(GetReviewSession, "Session");
@@ -31,6 +34,19 @@ public class ReviewEndpoints : EndpointGroupBase
     public async Task<Ok<ApiResponse<ReviewSettingDto>>> UpdateReviewSetting([FromBody] UpdateReviewSettingCommand command, ISender sender)
     {
         ReviewSettingDto result = await sender.Send(command);
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<ReviewLimitDto>>> GetReviewLimit(ISender sender,
+        [FromQuery] Guid? folderId = null, [FromQuery] Guid? questionSetId = null)
+    {
+        ReviewLimitDto result = await sender.Send(new GetReviewLimitQuery { FolderId = folderId, QuestionSetId = questionSetId });
+        return result.ToOk();
+    }
+
+    public async Task<Ok<ApiResponse<ReviewLimitDto>>> UpdateReviewLimit([FromBody] UpdateReviewLimitCommand command, ISender sender)
+    {
+        ReviewLimitDto result = await sender.Send(command);
         return result.ToOk();
     }
 
