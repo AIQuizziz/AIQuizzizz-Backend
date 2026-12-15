@@ -4,6 +4,10 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — Leech khi chấm và cài đặt leech
+- `POST /api/Review/Answer` trả thêm `leechAlert` (số lần quên khi lần chấm này là một lần báo leech, ngược lại null) và `suspended` (true khi lần chấm vừa tự tạm ngưng thẻ). Chỉ tính khi thẻ ở Review và bấm Again: với ngưỡng T và bước `max(1, T/2)`, báo khi `Lapses >= T` và `(Lapses - T)` chia hết cho bước (T = 8: lần 8, 12, 16...). Thẻ được đặt `IsLeech`, và tạm ngưng nếu hành động là `Suspend`. Cờ ghi SAU khi lượt chấm đã lưu; gửi lại cùng `ClientReviewId` không báo lại.
+- `GET/PUT /api/Review/Settings` thêm `leechThreshold` (1..99, mặc định 8) và `leechAction` (`"TagOnly"` | `"Suspend"`, không phân biệt hoa thường khi gửi, mặc định `TagOnly`). Hai trường này không bắt buộc trong PUT: thiếu thì giữ giá trị cũ. Giá trị sai trả `COMMON_INVALID_MODEL`.
+
 ### Added — Tạm ngưng và hoãn thẻ ôn, API `Flags`
 - `GET /api/Review/Flags?questionSetId=` → `[{ questionId, suspended, buried, isLeech, lapses }]`: cờ đang hiệu lực của chính người dùng cho các câu chưa xoá của một bộ trắc nghiệm (hoãn đã hết hạn coi như không có; `lapses` = số lần quên, 0 nếu chưa có lịch). Cần quyền xem bộ: `QUESTION_SET_NOT_FOUND` / `COMMON_FORBIDDEN` / `QUESTION_SET_KIND_NOT_SUPPORTED` như `Limits`.
 - `PUT /api/Review/Flags` `{ questionIds (1..500), action: "Suspend" | "Unsuspend" | "Bury" | "Unbury" | "ClearLeech" }` (không phân biệt hoa thường) → cờ còn hiệu lực của các câu đó sau thao tác. Hoãn = tới đầu ngày ôn kế tiếp (4 giờ sáng theo múi giờ người dùng). Một câu không ôn được (không tồn tại, đã xoá, không có quyền, bộ Essay) thì cả request trả `REVIEW_QUESTION_NOT_FOUND` và không ghi gì. Không cần gói học. Bỏ leech giữ nguyên `Lapses`.
