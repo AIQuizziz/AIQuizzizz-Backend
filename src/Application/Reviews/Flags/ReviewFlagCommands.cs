@@ -1,6 +1,7 @@
 using CleanArchitectureBase.Application.Common.Exceptions;
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Security;
+using CleanArchitectureBase.Application.Common.Utils;
 using CleanArchitectureBase.Application.QuestionSets;
 using CleanArchitectureBase.Application.QuestionSets.Services;
 using CleanArchitectureBase.Application.Reviews.Services;
@@ -129,7 +130,7 @@ public class UpdateReviewFlagsCommandValidator : AbstractValidator<UpdateReviewF
 
     public static bool TryParseAction(string? value, out ReviewFlagAction action)
     {
-        return Enum.TryParse(value, ignoreCase: true, out action) && Enum.IsDefined(action);
+        return EnumNameParser.TryParseName(value, out action);
     }
 }
 
@@ -152,7 +153,11 @@ public class UpdateReviewFlagsCommandHandler : IRequestHandler<UpdateReviewFlags
     public async Task<List<ReviewFlagDto>> Handle(UpdateReviewFlagsCommand request, CancellationToken cancellationToken)
     {
         Guid userId = _user.UserId!.Value;
-        UpdateReviewFlagsCommandValidator.TryParseAction(request.Action, out ReviewFlagAction action);
+        if (!UpdateReviewFlagsCommandValidator.TryParseAction(request.Action, out ReviewFlagAction action))
+        {
+            throw new ErrorCodeException(ErrorCodes.COMMON_INVALID_MODEL, "Thao tác không hợp lệ");
+        }
+
         List<Guid> ids = request.QuestionIds.Distinct().ToList();
 
         // Quyền theo bản không lọc cờ: câu đang tạm ngưng/hoãn vẫn gỡ cờ được

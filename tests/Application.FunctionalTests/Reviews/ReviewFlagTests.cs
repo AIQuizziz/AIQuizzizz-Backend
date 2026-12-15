@@ -270,8 +270,12 @@ public class ReviewFlagTests : BaseTestFixture
         Guid mineId = (await QuestionsOf(mine))[0].Id;
         Guid otherId = (await QuestionsOf(otherSet))[0].Id;
         Guid essayId = (await QuestionsOf(essay))[0].Id;
+        Question deletedQuestion = await ReviewTestData.AddQuestionAsync(mine, 1);
+        deletedQuestion.IsDeleted = true;
+        await UpdateAsync(deletedQuestion);
 
         await ShouldFailWith(() => Flag("Suspend", mineId, otherId), ErrorCodes.REVIEW_QUESTION_NOT_FOUND);
+        await ShouldFailWith(() => Flag("Suspend", mineId, deletedQuestion.Id), ErrorCodes.REVIEW_QUESTION_NOT_FOUND);
         await ShouldFailWith(() => Flag("Suspend", mineId, essayId), ErrorCodes.REVIEW_QUESTION_NOT_FOUND);
         await ShouldFailWith(() => Flag("Suspend", mineId, Guid.NewGuid()), ErrorCodes.REVIEW_QUESTION_NOT_FOUND);
         await ShouldFailWith(() => Flag("Suspend", Enumerable.Range(0, 501).Select(_ => Guid.NewGuid()).ToArray()),
@@ -279,6 +283,8 @@ public class ReviewFlagTests : BaseTestFixture
         await ShouldFailWith(() => Flag("Suspend"), ErrorCodes.COMMON_INVALID_MODEL);
         await ShouldFailWith(() => Flag("Delete", mineId), ErrorCodes.COMMON_INVALID_MODEL);
         await ShouldFailWith(() => Flag("99", mineId), ErrorCodes.COMMON_INVALID_MODEL);
+        await ShouldFailWith(() => Flag("1", mineId), ErrorCodes.COMMON_INVALID_MODEL);
+        await ShouldFailWith(() => Flag("Suspend,Bury", mineId), ErrorCodes.COMMON_INVALID_MODEL);
         (await CountAsync<UserQuestionFlag>()).Should().Be(0);
     }
 

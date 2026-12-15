@@ -1,5 +1,6 @@
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Security;
+using CleanArchitectureBase.Application.Common.Utils;
 using CleanArchitectureBase.Domain.Entities;
 
 namespace CleanArchitectureBase.Application.Reviews.Settings;
@@ -85,17 +86,7 @@ public class UpdateReviewSettingCommandValidator : AbstractValidator<UpdateRevie
     /// <summary>Chỉ nhận tên enum (không phân biệt hoa thường), không nhận số</summary>
     public static bool TryParseLeechAction(string? value, out LeechAction action)
     {
-        foreach (LeechAction candidate in Enum.GetValues<LeechAction>())
-        {
-            if (string.Equals(candidate.ToString(), value, StringComparison.OrdinalIgnoreCase))
-            {
-                action = candidate;
-                return true;
-            }
-        }
-
-        action = default;
-        return false;
+        return EnumNameParser.TryParseName(value, out action);
     }
 }
 
