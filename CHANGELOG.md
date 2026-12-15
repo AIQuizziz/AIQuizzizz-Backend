@@ -4,6 +4,10 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Changed — Phiên ôn và bộ đếm tôn trọng hạn mức theo thư mục/bộ
+- `GET /api/Review/Session`: ôn thư mục X áp hạn mức của X và mọi thư mục/bộ trong cây con (thư mục phía trên X không tính); ôn bộ S áp hạn mức của S; `scope=Due` chỉ áp hạn mức lượt ôn của từng bộ. Hạn mức chung luôn là trần cuối. Lượt chấm hôm nay của một bộ trừ vào bộ đó và mọi thư mục chứa nó (bộ trùng trong cây con tính một lần). Bộ nằm ở nhiều thư mục con chỉ trừ theo thư mục chứa đầu tiên. `NewRemaining`/`ReviewRemaining` là phần còn lại hiệu lực của gốc phiên (min của gốc và chung).
+- `POST /api/Review/Counts` và `GET /api/Review/Due` dùng cùng cách phân bổ nên số trên ô bộ/thư mục khớp số thẻ phiên đưa ra (khi chưa chạm trần 50 thẻ). Câu đang học/học lại vẫn không bị hạn mức. Không đặt hạn mức riêng thì kết quả như trước.
+
 ### Added — API hạn mức ôn tập theo thư mục/bộ
 - `GET /api/Review/Limits?folderId=|questionSetId=` và `PUT /api/Review/Limits` (body `{ folderId?, questionSetId?, newCardsPerDay?, maxReviewsPerDay? }`): đọc/đặt hạn mức riêng của chính người dùng cho một thư mục hoặc một bộ trắc nghiệm. Đúng một trong hai id; mỗi giá trị null hoặc 0..9999 (null = dùng hạn mức chung); cả hai null thì xoá dòng. Thư mục cần có quyền hiệu lực (mọi mức, kể cả kế thừa) nếu không `FOLDER_NOT_FOUND`; bộ cần xem được và là bộ trắc nghiệm. Hạn mức theo từng người, thư mục chia sẻ không ảnh hưởng người khác.
 

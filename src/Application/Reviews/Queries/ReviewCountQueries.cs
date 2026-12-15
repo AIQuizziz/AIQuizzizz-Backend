@@ -1,6 +1,7 @@
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Security;
 using CleanArchitectureBase.Application.FolderTest.Service;
+using CleanArchitectureBase.Application.Reviews.Limits;
 using CleanArchitectureBase.Application.Reviews.Services;
 using CleanArchitectureBase.Domain.Entities;
 
@@ -52,11 +53,8 @@ public class GetReviewDueSummaryQuery : IRequest<ReviewDueSummaryDto>
 {
 }
 
-/// <summary>Số câu đến hạn của một nhóm câu: câu đang học/học lại tính hết, câu ôn tối đa phần lượt ôn còn lại.</summary>
-internal sealed record DueTally(int Learning, int Review)
-{
-    public int Capped(int reviewRemaining) => Learning + Math.Min(Review, reviewRemaining);
-}
+/// <summary>Số câu đến hạn của một nhóm câu: câu đang học/học lại (không bị hạn mức) và câu ôn (trừ vào hạn mức lượt ôn).</summary>
+internal sealed record DueTally(int Learning, int Review);
 
 internal static class ReviewCounting
 {
@@ -146,6 +144,61 @@ internal static class FolderReviewScope
 
         return result;
     }
+
+    /// <summary>
+    /// Với mỗi thư mục gốc: mỗi bộ trong cây con → các thư mục từ gốc tới thư mục chứa bộ (gồm cả gốc và thư mục chứa).
+    /// Bộ nằm ở nhiều thư mục thì lấy thư mục chứa đầu tiên theo cùng thứ tự với <see cref="SetIdsBySubtreeAsync"/>.
+    /// </summary>
+    public static async Task<Dictionary<Guid, Dictionary<Guid, List<Guid>>>> SetPathsBySubtreeAsync(
+        IApplicationDbContext context, IReadOnlyCollection<Guid> folderIds, CancellationToken ct)
+    {
+        List<Guid> ids = folderIds.Distinct().ToList();
+        Dictionary<Guid, Dictionary<Guid, List<Guid>>> result = ids.ToDictionary(id => id, _ => new Dictionary<Guid, List<Guid>>());
+        if (ids.Count == 0)
+        {
+            return result;
+        }
+
+        var rows = await context.FolderClosures
+            .Where(c => ids.Contains(c.AncestorId) && !c.Descendant!.IsDeleted)
+            .Join(context.FolderQuestionSets, c => c.DescendantId, fqs => fqs.FolderId,
+                (c, fqs) => new { c.AncestorId, c.DescendantId, c.Depth, fqs.Created, fqs.QuestionSetId })
+            .ToListAsync(ct);
+
+        // thư mục chứa đầu tiên của từng bộ dưới từng gốc
+        Dictionary<Guid, Dictionary<Guid, (Guid FolderId, int Depth)>> containers = rows
+            .GroupBy(x => x.AncestorId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.GroupBy(x => x.QuestionSetId).ToDictionary(
+                    s => s.Key,
+                    s => s.OrderBy(x => x.Depth).ThenBy(x => x.Created).ThenBy(x => x.DescendantId)
+                        .Select(x => (x.DescendantId, x.Depth))
+                        .First()));
+
+        List<Guid> containerIds = containers.Values.SelectMany(d => d.Values.Select(v => v.FolderId)).Distinct().ToList();
+        // tổ tiên của từng thư mục chứa, gần nhất trước (Depth 0 là chính nó)
+        ILookup<Guid, (Guid AncestorId, int Depth)> ancestors = (await context.FolderClosures
+                .Where(c => containerIds.Contains(c.DescendantId))
+                .Select(c => new { c.DescendantId, c.AncestorId, c.Depth })
+                .ToListAsync(ct))
+            .ToLookup(c => c.DescendantId, c => (c.AncestorId, c.Depth));
+
+        foreach ((Guid rootId, Dictionary<Guid, (Guid FolderId, int Depth)> sets) in containers)
+        {
+            foreach ((Guid setId, (Guid folderId, int depthFromRoot)) in sets)
+            {
+                // cây thư mục mỗi nút một cha: tổ tiên cách thư mục chứa không quá depthFromRoot nằm trên đường từ gốc xuống
+                result[rootId][setId] = ancestors[folderId]
+                    .Where(a => a.Depth <= depthFromRoot)
+                    .OrderByDescending(a => a.Depth)
+                    .Select(a => a.AncestorId)
+                    .ToList();
+            }
+        }
+
+        return result;
+    }
 }
 
 public class GetReviewCountsQueryHandler : IRequestHandler<GetReviewCountsQuery, ReviewCountsDto>
@@ -192,34 +245,40 @@ public class GetReviewCountsQueryHandler : IRequestHandler<GetReviewCountsQuery,
         Dictionary<Guid, int> unstarted = await ReviewCounting.UnstartedBySetAsync(_context, scoped, userId, cancellationToken);
         Dictionary<Guid, DueTally> due = await ReviewCounting.DueBySetAsync(_context, scoped, userId, day.EndUtc, cancellationToken);
 
+        ReviewLimitLoader limits = await ReviewLimitLoader.LoadAsync(_context, userId, day, memberFolderIds, cancellationToken);
+
+        // Cùng cách phân bổ với phiên ôn, trên số đếm thay vì từng thẻ (hạn mức kiểu cây nên thứ tự không đổi tổng)
         ReviewCountsDto result = new ReviewCountsDto();
         foreach (Guid setId in setIds)
         {
-            DueTally tally = due.GetValueOrDefault(setId) ?? new DueTally(0, 0);
-            result.Sets.Add(new ReviewCountItemDto
-            {
-                Id = setId,
-                New = Math.Min(unstarted.GetValueOrDefault(setId), day.NewRemaining),
-                Due = tally.Capped(day.ReviewRemaining)
-            });
+            (ReviewQuota newQuota, ReviewQuota reviewQuota) = limits.QuotasFor(null, includeFolderLimits: false);
+            ReviewCountItemDto item = new ReviewCountItemDto { Id = setId };
+            Tally(item, limits.PathFor(null, setId), setId, newQuota, reviewQuota, unstarted, due);
+            result.Sets.Add(item);
         }
 
         foreach (Guid folderId in memberFolderIds)
         {
-            List<Guid> ids = folderSets[folderId];
-            int newTotal = ids.Sum(id => unstarted.GetValueOrDefault(id));
-            DueTally total = new DueTally(
-                ids.Sum(id => due.GetValueOrDefault(id)?.Learning ?? 0),
-                ids.Sum(id => due.GetValueOrDefault(id)?.Review ?? 0));
-            result.Folders.Add(new ReviewCountItemDto
+            (ReviewQuota newQuota, ReviewQuota reviewQuota) = limits.QuotasFor(folderId, includeFolderLimits: true);
+            ReviewCountItemDto item = new ReviewCountItemDto { Id = folderId };
+            foreach (Guid setId in folderSets[folderId])
             {
-                Id = folderId,
-                New = Math.Min(newTotal, day.NewRemaining),
-                Due = total.Capped(day.ReviewRemaining)
-            });
+                Tally(item, limits.PathFor(folderId, setId), setId, newQuota, reviewQuota, unstarted, due);
+            }
+
+            result.Folders.Add(item);
         }
 
         return result;
+    }
+
+    /// <summary>Cộng số mới và số đến hạn của một bộ vào <paramref name="item"/>; câu đang học không bị hạn mức.</summary>
+    private static void Tally(ReviewCountItemDto item, IReadOnlyList<Guid> path, Guid setId, ReviewQuota newQuota,
+        ReviewQuota reviewQuota, Dictionary<Guid, int> unstarted, Dictionary<Guid, DueTally> due)
+    {
+        DueTally tally = due.GetValueOrDefault(setId) ?? new DueTally(0, 0);
+        item.New += newQuota.TakeMany(path, unstarted.GetValueOrDefault(setId));
+        item.Due += tally.Learning + reviewQuota.TakeMany(path, tally.Review);
     }
 }
 
@@ -245,9 +304,16 @@ public class GetReviewDueSummaryQueryHandler : IRequestHandler<GetReviewDueSumma
         IQueryable<Question> reviewable = await _reviewService.ReviewableQuestionsAsync(userId, cancellationToken);
 
         Dictionary<Guid, DueTally> due = await ReviewCounting.DueBySetAsync(_context, reviewable, userId, day.EndUtc, cancellationToken);
-        DueTally total = new DueTally(due.Values.Sum(t => t.Learning), due.Values.Sum(t => t.Review));
-        int setCount = due.Values.Count(t => t.Learning > 0 || (t.Review > 0 && day.ReviewRemaining > 0));
 
-        return new ReviewDueSummaryDto { Due = total.Capped(day.ReviewRemaining), SetCount = setCount };
+        // Như phiên scope=Due: hạn mức lượt ôn của từng bộ và hạn mức chung, không áp hạn mức thư mục
+        ReviewLimitLoader limits = await ReviewLimitLoader.LoadAsync(_context, userId, day, Array.Empty<Guid>(), cancellationToken);
+        ReviewQuota reviewQuota = limits.QuotasFor(null, includeFolderLimits: false).Review;
+
+        // Bộ còn việc: có câu đang học, hoặc có câu ôn mà hạn mức của bộ và hạn mức chung (trước khi phân bổ) còn chỗ
+        int setCount = due.Count(pair => pair.Value.Learning > 0
+                                         || (pair.Value.Review > 0 && reviewQuota.RemainingFor(limits.PathFor(null, pair.Key)) > 0));
+        int total = due.Sum(pair => pair.Value.Learning + reviewQuota.TakeMany(limits.PathFor(null, pair.Key), pair.Value.Review));
+
+        return new ReviewDueSummaryDto { Due = total, SetCount = setCount };
     }
 }
