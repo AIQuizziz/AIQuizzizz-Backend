@@ -4,6 +4,9 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — Hạn mức ôn tập theo thư mục/bộ (bảng dữ liệu)
+- Migration `AddReviewLimit`: bảng `ReviewLimits` (hạn mức riêng của một người cho một thư mục hoặc một bộ câu hỏi: `NewCardsPerDay`, `MaxReviewsPerDay`, null = dùng hạn mức chung). Unique `(UserId, FolderId)` và `(UserId, QuestionSetId)`; check `CK_ReviewLimits_Target` bắt buộc đúng một trong `FolderId`/`QuestionSetId`; xoá user, thư mục hoặc bộ thì xoá theo.
+
 ### Added — `import-wordlist` chế độ bộ phẳng
 - File nhập có `"flat": true`: mỗi mục trong `Levels` thành một bộ đặt thẳng trong thư mục cuối của `FolderPath` (không tạo thư mục con theo cấp, không chia phần), thẻ giữ thứ tự như trong danh sách; mục quá 500 từ thì báo lỗi. Dùng cho sách chia theo bài (ETS "LC Test 01"…).
 

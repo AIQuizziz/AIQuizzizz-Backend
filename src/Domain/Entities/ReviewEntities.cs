@@ -60,3 +60,16 @@ public class UserReviewSetting
     public int MaxReviewsPerDay { get; set; } = DefaultMaxReviewsPerDay;
     public string TimeZone { get; set; } = DefaultTimeZone;
 }
+
+/// <summary>Hạn mức ôn tập riêng của một người cho một thư mục hoặc một bộ câu hỏi (đúng một trong FolderId/QuestionSetId). Giá trị null = dùng hạn mức chung trong UserReviewSetting.</summary>
+public class ReviewLimit
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid UserId { get; set; }
+    public Guid? FolderId { get; set; }
+    public Folder? Folder { get; set; }
+    public Guid? QuestionSetId { get; set; }
+    public QuestionSet? QuestionSet { get; set; }
+    public int? NewCardsPerDay { get; set; }
+    public int? MaxReviewsPerDay { get; set; }
+}
