@@ -109,7 +109,7 @@
 
 - [ ] **Step 1: Unit test `LeechRuleTests`:** `IsAlert(lapses, 8)` true với 8, 12, 16, false với 7, 9, 10, 11, 13; `IsAlert(n, 1)` true với 1, 2, 3; `IsAlert(n, 3)` true với 3, 4, 5, false với 2.
 - [ ] **Step 2: Functional test `LeechTests`** (ngưỡng đặt qua `UpdateReviewSettingCommand`):
-  - `ReachingThreshold_MarksLeechAndAlerts`: ngưỡng 2; thẻ ở Review, bấm Again (đưa về Review lại giữa hai lần bằng cách chấm Good khi đến hạn, hoặc đặt sẵn `Lapses = 1` trong DB) → lần quên thứ 2 trả `LeechAlert = 2`, `Suspended = false`, cờ `IsLeech = true`; lần quên thứ 3 trả `LeechAlert = null`.
+  - `ReachingThreshold_MarksLeechAndAlerts`: ngưỡng 4 (bước 2); thẻ ở Review với `Lapses = 3` đặt sẵn trong DB, bấm Again → trả `LeechAlert = 4`, `Suspended = false`, cờ `IsLeech = true`; đưa thẻ về Review lại (đặt `State`/`Due` trong DB) rồi Again lần nữa (`Lapses = 5`) → `LeechAlert = null`.
   - `SuspendAction_SuspendsCard`: `LeechAction = Suspend`, ngưỡng 1 → lần quên đầu trả `LeechAlert = 1`, `Suspended = true`; phiên sau không còn thẻ.
   - `ClearedLeech_AlertsAgainAtNextStep`: ngưỡng 8, `Lapses = 9` đặt sẵn, `IsLeech = false` → Again ở lần 10, 11 không báo, lần 12 báo.
   - `AgainOnNewOrLearningCard_NoLeech`: Again khi thẻ ở New/Learning không tăng `Lapses`, không báo.
