@@ -70,9 +70,9 @@
   - `IReviewService.Task<IQueryable<Question>> ActiveReviewQuestionsAsync(Guid userId, CancellationToken ct)` = `ReviewableQuestionsAsync` + `!_context.UserQuestionFlags.Any(f => f.UserId == userId && f.QuestionId == q.Id && (f.SuspendedAt != null || f.BuriedUntil > now))` (`now` từ `TimeProvider`).
   - `public static class QuestionFlagWriter { public static Task<List<UserQuestionFlag>> ApplyAsync(IApplicationDbContext context, Guid userId, IReadOnlyCollection<Guid> questionIds, Action<UserQuestionFlag> change, DateTimeOffset now, CancellationToken ct); }` — nạp dòng có sẵn, tạo dòng thiếu, gọi `change`, xoá dòng không còn cờ hiệu lực (theo `now`), `SaveChangesAsync`; nếu trùng khoá (23505) thì bỏ các entity đang theo dõi của các dòng này và làm lại một lần. Trả về các dòng còn lại sau thao tác.
   - `public class ReviewFlagDto { Guid QuestionId; bool Suspended; bool Buried; bool IsLeech; int Lapses; }` (`Buried` = `BuriedUntil > now`, `Lapses` từ `UserQuestionReviews`, 0 nếu chưa có).
-  - `public enum ReviewFlagAction { Suspend, Unsuspend, Bury, Unbury, ClearLeech }` (JSON dạng chuỗi như các enum khác của API).
+  - `public enum ReviewFlagAction { Suspend, Unsuspend, Bury, Unbury, ClearLeech }` API không có `JsonStringEnumConverter`: command nhận `string Action`, validator parse bằng `Enum.TryParse(ignoreCase: true)` + `Enum.IsDefined`, giống `GetReviewSessionQuery.Scope`.
   - `GetReviewFlagsQuery { Guid QuestionSetId } : IRequest<List<ReviewFlagDto>>` — kiểm quyền bộ giống `GetReviewLimitQuery` cho bộ (`GetActiveQuestionSet` → `CanUserViewQuestionSet` → `EnsureQuiz`); chỉ trả câu chưa xoá của bộ có cờ hiệu lực.
-  - `UpdateReviewFlagsCommand { List<Guid> QuestionIds; ReviewFlagAction Action } : IRequest<List<ReviewFlagDto>>` — validator: 1..500 id; handler: mọi id (distinct) phải có trong `ReviewableQuestionsAsync(userId)`, thiếu một cái thì `ErrorCodes.REVIEW_QUESTION_NOT_FOUND` và không ghi gì; rồi `QuestionFlagWriter.ApplyAsync`; trả DTO của các id đó (chỉ những id còn cờ hiệu lực).
+  - `UpdateReviewFlagsCommand { List<Guid> QuestionIds; string Action } : IRequest<List<ReviewFlagDto>>` — validator: 1..500 id; handler: mọi id (distinct) phải có trong `ReviewableQuestionsAsync(userId)`, thiếu một cái thì `ErrorCodes.REVIEW_QUESTION_NOT_FOUND` và không ghi gì; rồi `QuestionFlagWriter.ApplyAsync`; trả DTO của các id đó (chỉ những id còn cờ hiệu lực).
 
 - [ ] **Step 1: Viết test functional `ReviewFlagTests`** (dùng helper trong `ReviewTestData.cs`, `SetUtcNow`, gọi qua `SendAsync`):
   - `Suspend_NewAndDueCards_DisappearEverywhere`: bộ có 2 câu mới + 2 câu đến hạn; tạm ngưng 1 mới + 1 đến hạn → phiên scope Set/Folder/Due chỉ còn 1 mới + 1 ôn (Due scope: 1 ôn); `Counts` của bộ và thư mục `New=1, Due=1`; `GET Due` `Due=1`.
@@ -105,7 +105,7 @@
 - Produces:
   - `public static class LeechRule { public static bool IsAlert(int lapses, int threshold); }`
   - `ReviewCardStateDto`: `public int? LeechAlert { get; set; }`, `public bool Suspended { get; set; }`.
-  - `ReviewSettingDto`: `public int LeechThreshold`, `public string LeechAction` (`"TagOnly"`/`"Suspend"`). `UpdateReviewSettingCommand`: `public int? LeechThreshold`, `public LeechAction? LeechAction` — null = giữ giá trị cũ; validator `LeechThreshold` 1..99 khi khác null; `LeechAction` phải là giá trị enum hợp lệ.
+  - `ReviewSettingDto`: `public int LeechThreshold`, `public string LeechAction` (`"TagOnly"`/`"Suspend"`). `UpdateReviewSettingCommand`: `public int? LeechThreshold`, `public string? LeechAction` — null = giữ giá trị cũ; validator `LeechThreshold` 1..99 khi khác null; `LeechAction` khác null thì phải parse được (không phân biệt hoa thường) thành enum `LeechAction`.
 
 - [ ] **Step 1: Unit test `LeechRuleTests`:** `IsAlert(lapses, 8)` true với 8, 12, 16, false với 7, 9, 10, 11, 13; `IsAlert(n, 1)` true với 1, 2, 3; `IsAlert(n, 3)` true với 3, 4, 5, false với 2.
 - [ ] **Step 2: Functional test `LeechTests`** (ngưỡng đặt qua `UpdateReviewSettingCommand`):
