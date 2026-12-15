@@ -16,6 +16,9 @@ public sealed class ReviewQuota
 
     public int GlobalRemaining { get; private set; }
 
+    /// <summary>Có nút nào mang giới hạn riêng không (không thì chỉ còn hạn mức chung)</summary>
+    public bool HasNodeLimits => _nodeRemaining.Count > 0;
+
     /// <summary>Nhận một thẻ nếu hạn mức chung và mọi nút có giới hạn trên đường dẫn còn chỗ</summary>
     public bool TryTake(IReadOnlyList<Guid> path)
     {

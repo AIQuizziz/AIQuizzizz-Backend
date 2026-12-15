@@ -279,6 +279,28 @@ public class GetReviewSessionQueryHandler : IRequestHandler<GetReviewSessionQuer
                 q.Type,
                 DataJson = q.Type == QuestionType.LanguageFlashcard ? q.DataJson : null
             });
+
+        if (!quota.HasNodeLimits)
+        {
+            // Không có hạn mức theo nút: một truy vấn như trước khi có hạn mức (quá hạn lâu nhất trước, lấy đủ số chỗ trống
+            // và hạn mức chung). Thẻ từ vựng nháp bỏ không tính chỗ; nếu bỏ mất thì lấy thêm đúng số đã bỏ.
+            int want = Math.Min(slots, quota.GlobalRemaining);
+            int take = want;
+            while (true)
+            {
+                var rows = await due.OrderBy(x => x.Due).ThenBy(x => x.QuestionId).Take(take).ToListAsync(ct);
+                var playable = rows.Where(c => ReviewService.IsPlayable(c.Type, c.DataJson)).ToList();
+                if (playable.Count >= want || rows.Count < take)
+                {
+                    List<Guid> ids = playable.Take(want).Select(c => c.QuestionId).ToList();
+                    quota.TakeMany(Array.Empty<Guid>(), ids.Count);
+                    return await LoadReviewRowsAsync(userId, ids, ct);
+                }
+
+                take = want + (rows.Count - playable.Count);
+            }
+        }
+
         // mỗi bộ tối đa MaxCards câu (LATERAL theo từng bộ có câu đến hạn)
         var candidates = await due
             .Select(x => x.SetId)
@@ -302,16 +324,21 @@ public class GetReviewSessionQueryHandler : IRequestHandler<GetReviewSessionQuer
             }
         }
 
-        if (picked.Count == 0)
+        return await LoadReviewRowsAsync(userId, picked, ct);
+    }
+
+    private async Task<List<UserQuestionReview>> LoadReviewRowsAsync(Guid userId, List<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0)
         {
             return new List<UserQuestionReview>();
         }
 
         Dictionary<Guid, UserQuestionReview> rows = await _context.UserQuestionReviews
-            .Where(r => r.UserId == userId && picked.Contains(r.QuestionId))
+            .Where(r => r.UserId == userId && ids.Contains(r.QuestionId))
             .AsNoTracking()
             .ToDictionaryAsync(r => r.QuestionId, ct);
-        return picked.Where(rows.ContainsKey).Select(id => rows[id]).ToList();
+        return ids.Where(rows.ContainsKey).Select(id => rows[id]).ToList();
     }
 
     /// <summary>Câu mới chơi được, chưa có lịch, theo thứ tự bộ rồi thứ tự câu trong bộ (chưa cắt theo hạn mức).</summary>

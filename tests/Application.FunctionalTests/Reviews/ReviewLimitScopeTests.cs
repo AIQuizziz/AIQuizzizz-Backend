@@ -110,6 +110,25 @@ public class ReviewLimitScopeTests : BaseTestFixture
     }
 
     [Test]
+    public async Task FolderAboveRootIsIgnored()
+    {
+        SetUtcNow(Now);
+        Guid me = await RunAsUserWithPlanAsync();
+        QuestionSet b = await ReviewTestData.CreateSetAsync(me, 5, name: "B");
+        Guid x = await SendAsync(new CreateFolderCommand { FolderName = "X" });
+        Guid f = await SendAsync(new CreateFolderCommand { FolderName = "F", ParentId = x });
+        await AddToFolderAsync(f, b.Id, 1);
+        await SetFolderLimit(x, newCards: 0, reviews: 0);
+
+        ReviewSessionDto session = await FolderSession(f);
+        ReviewCountsDto counts = await SendAsync(new GetReviewCountsQuery { FolderIds = new List<Guid> { f, x } });
+
+        NewCount(session).Should().Be(5);
+        counts.Folders.Single(c => c.Id == f).New.Should().Be(5);
+        counts.Folders.Single(c => c.Id == x).New.Should().Be(0);
+    }
+
+    [Test]
     public async Task SetInTwoSubfolders_CountedOnce()
     {
         SetUtcNow(Now);

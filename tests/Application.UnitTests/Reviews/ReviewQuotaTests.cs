@@ -109,4 +109,11 @@ public class ReviewQuotaTests
         bulkTotal.Should().Be(interleavedTotal);
         bulk.GlobalRemaining.Should().Be(interleaved.GlobalRemaining);
     }
+
+    [Test]
+    public void HasNodeLimits_TrueOnlyWhenSomeNodeIsLimited()
+    {
+        new ReviewQuota(10, new Dictionary<Guid, int>()).HasNodeLimits.Should().BeFalse();
+        new ReviewQuota(10, new Dictionary<Guid, int> { [Guid.NewGuid()] = 3 }).HasNodeLimits.Should().BeTrue();
+    }
 }
