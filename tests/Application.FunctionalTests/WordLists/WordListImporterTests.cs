@@ -119,6 +119,47 @@ public class WordListImporterTests : BaseTestFixture
     }
 
     [Test]
+    public async Task Run_Flat_PutsOneSetPerLevelInFolderPath_KeepingListOrder()
+    {
+        Guid me = await RunAsDefaultUserAsync();
+        WordListImportFile file = File(
+            new WordListLevel
+            {
+                Name = "LC Test 01",
+                Words = new() { new() { Word = "wait in line" }, new() { Word = "wipe off" }, new() { Word = "Wait in line " }, new() { Word = "alpha" } }
+            },
+            new WordListLevel { Name = "LC Test 02", Words = new() { new() { Word = "insert" } } });
+        file.FolderPath = new() { "TOEIC", "ETS", "Vocab" };
+        file.Flat = true;
+
+        WordListImportReport report = await Run(me, file);
+
+        report.FoldersCreated.Should().Be(3);
+        report.SetsCreated.Should().Be(2);
+        report.CardsAdded.Should().Be(4);
+        Folder vocab = (await QueryListAsync<Folder>(q => q.Where(f => f.Name == "Vocab"))).Single();
+        List<FolderQuestionSet> links = await QueryListAsync<FolderQuestionSet>(q => q.Where(x => x.FolderId == vocab.Id));
+        links.Should().HaveCount(2);
+        QuestionSet test1 = (await QueryListAsync<QuestionSet>(q => q.Where(s => s.Name == "LC Test 01"))).Single();
+        (await QueryListAsync<Question>(q => q.Where(x => x.QuestionSetId == test1.Id)))
+            .OrderBy(x => x.Order).Select(x => x.QuestionText).Should().Equal("wait in line", "wipe off", "alpha");
+
+        (await Run(me, file)).CardsAdded.Should().Be(0);
+    }
+
+    [Test]
+    public async Task Run_Flat_RejectsLevelOverSetLimit()
+    {
+        Guid me = await RunAsDefaultUserAsync();
+        WordListImportFile file = File(new WordListLevel { Name = "Big", Words = Words(WordListImporter.MaxCardsPerSet + 1) });
+        file.Flat = true;
+
+        Func<Task> act = () => Run(me, file);
+
+        await act.Should().ThrowAsync<ArgumentException>();
+    }
+
+    [Test]
     public async Task Run_BuildsTreeSplitSetsAndCards()
     {
         Guid me = await RunAsDefaultUserAsync();
