@@ -4,6 +4,18 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — Leech khi chấm và cài đặt leech
+- `POST /api/Review/Answer` trả thêm `leechAlert` (số lần quên khi lần chấm này là một lần báo leech, ngược lại null) và `suspended` (true khi lần chấm vừa tự tạm ngưng thẻ). Chỉ tính khi thẻ ở Review và bấm Again: với ngưỡng T và bước `max(1, T/2)`, báo khi `Lapses >= T` và `(Lapses - T)` chia hết cho bước (T = 8: lần 8, 12, 16...). Thẻ được đặt `IsLeech`, và tạm ngưng nếu hành động là `Suspend`. Cờ ghi SAU khi lượt chấm đã lưu; gửi lại cùng `ClientReviewId` không báo lại.
+- `GET/PUT /api/Review/Settings` thêm `leechThreshold` (1..99, mặc định 8) và `leechAction` (`"TagOnly"` | `"Suspend"`, không phân biệt hoa thường khi gửi, mặc định `TagOnly`). Hai trường này không bắt buộc trong PUT: thiếu thì giữ giá trị cũ. Giá trị sai trả `COMMON_INVALID_MODEL`.
+
+### Added — Tạm ngưng và hoãn thẻ ôn, API `Flags`
+- `GET /api/Review/Flags?questionSetId=` → `[{ questionId, suspended, buried, isLeech, lapses }]`: cờ đang hiệu lực của chính người dùng cho các câu chưa xoá của một bộ trắc nghiệm (hoãn đã hết hạn coi như không có; `lapses` = số lần quên, 0 nếu chưa có lịch). Cần quyền xem bộ: `QUESTION_SET_NOT_FOUND` / `COMMON_FORBIDDEN` / `QUESTION_SET_KIND_NOT_SUPPORTED` như `Limits`.
+- `PUT /api/Review/Flags` `{ questionIds (1..500), action: "Suspend" | "Unsuspend" | "Bury" | "Unbury" | "ClearLeech" }` (chỉ nhận tên, không phân biệt hoa thường; số như `"1"` hay danh sách ghép `"Suspend,Bury"` trả `COMMON_INVALID_MODEL`) → cờ còn hiệu lực của các câu đó sau thao tác. Hoãn = tới đầu ngày ôn kế tiếp (4 giờ sáng theo múi giờ người dùng). Một câu không ôn được (không tồn tại, đã xoá, không có quyền, bộ Essay) thì cả request trả `REVIEW_QUESTION_NOT_FOUND` và không ghi gì. Không cần gói học. Bỏ leech giữ nguyên `Lapses`.
+- Thẻ đang tạm ngưng hoặc đang hoãn không có trong `GET Session` (mọi scope), `POST Counts`, `GET Due` và không chiếm chỗ hạn mức. Lịch FSRS không đổi: bật lại / hết hoãn thì thẻ tiếp tục đúng lịch cũ. Cờ là của riêng từng người. Dòng `UserQuestionFlags` bị xoá khi không còn cờ hiệu lực.
+
+### Added — Cờ thẻ ôn (tạm ngưng / hoãn / leech) và cài đặt leech (bảng dữ liệu)
+- Migration `AddQuestionFlags`: bảng `UserQuestionFlags` (khoá `(UserId, QuestionId)`; `SuspendedAt`, `BuriedUntil`, `IsLeech`; xoá user hoặc câu hỏi thì xoá theo) và hai cột mới của `UserReviewSettings`: `LeechThreshold` (mặc định 8) và `LeechAction` (int: 0 = `TagOnly`, 1 = `Suspend`; mặc định 0). Dòng cũ nhận giá trị mặc định. Chưa có API.
+
 ### Changed — Phiên ôn và bộ đếm tôn trọng hạn mức theo thư mục/bộ
 - `GET /api/Review/Session`: ôn thư mục X áp hạn mức của X và mọi thư mục/bộ trong cây con (thư mục phía trên X không tính); ôn bộ S áp hạn mức của S; `scope=Due` chỉ áp hạn mức lượt ôn của từng bộ. Hạn mức chung luôn là trần cuối. Lượt chấm hôm nay của một bộ trừ vào bộ đó và mọi thư mục chứa nó (bộ trùng trong cây con tính một lần). Bộ nằm ở nhiều thư mục con chỉ trừ theo thư mục chứa đầu tiên. `NewRemaining`/`ReviewRemaining` là phần còn lại hiệu lực của gốc phiên (min của gốc và chung).
 - `POST /api/Review/Counts` và `GET /api/Review/Due` dùng cùng cách phân bổ nên số trên ô bộ/thư mục khớp số thẻ phiên đưa ra (khi chưa chạm trần 50 thẻ). Câu đang học/học lại vẫn không bị hạn mức. Không đặt hạn mức riêng thì kết quả như trước.

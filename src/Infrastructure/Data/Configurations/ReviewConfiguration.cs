@@ -25,6 +25,24 @@ public class UserQuestionReviewConfiguration : IEntityTypeConfiguration<UserQues
     }
 }
 
+public class UserQuestionFlagConfiguration : IEntityTypeConfiguration<UserQuestionFlag>
+{
+    public void Configure(EntityTypeBuilder<UserQuestionFlag> builder)
+    {
+        builder.HasKey(x => new { x.UserId, x.QuestionId });
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.Question)
+            .WithMany()
+            .HasForeignKey(x => x.QuestionId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 public class ReviewLogConfiguration : IEntityTypeConfiguration<ReviewLog>
 {
     public void Configure(EntityTypeBuilder<ReviewLog> builder)
@@ -53,6 +71,8 @@ public class UserReviewSettingConfiguration : IEntityTypeConfiguration<UserRevie
     {
         builder.HasKey(x => x.UserId);
         builder.Property(x => x.TimeZone).IsRequired().HasMaxLength(64);
+        builder.Property(x => x.LeechThreshold).HasDefaultValue(UserReviewSetting.DefaultLeechThreshold);
+        builder.Property(x => x.LeechAction).HasConversion<int>().HasDefaultValue(LeechAction.TagOnly);
 
         builder.HasOne<User>()
             .WithMany()

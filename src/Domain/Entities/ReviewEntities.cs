@@ -9,6 +9,13 @@ public enum ReviewState
     Relearning = 3
 }
 
+/// <summary>Hành động khi một câu thành leech (quên quá nhiều lần).</summary>
+public enum LeechAction
+{
+    TagOnly = 0,
+    Suspend = 1
+}
+
 /// <summary>Lịch ôn của một người cho một câu hỏi (chỉ có khi câu đã được ôn ít nhất một lần).</summary>
 public class UserQuestionReview
 {
@@ -24,6 +31,20 @@ public class UserQuestionReview
     public int Reps { get; set; }
     /// <summary>Số lần quên (bấm Again khi đang ở Review)</summary>
     public int Lapses { get; set; }
+
+    public Question? Question { get; set; }
+}
+
+/// <summary>Cờ của một người cho một câu hỏi: tạm ngưng, hoãn tới một lúc, hoặc đánh dấu leech. Chưa có dòng = không có cờ.</summary>
+public class UserQuestionFlag
+{
+    public Guid UserId { get; set; }
+    public Guid QuestionId { get; set; }
+    /// <summary>Thời điểm tạm ngưng (null = không tạm ngưng)</summary>
+    public DateTimeOffset? SuspendedAt { get; set; }
+    /// <summary>Hoãn tới thời điểm này (null hoặc đã qua = không hoãn)</summary>
+    public DateTimeOffset? BuriedUntil { get; set; }
+    public bool IsLeech { get; set; }
 
     public Question? Question { get; set; }
 }
@@ -53,12 +74,16 @@ public class UserReviewSetting
 {
     public const int DefaultNewCardsPerDay = 20;
     public const int DefaultMaxReviewsPerDay = 200;
+    public const int DefaultLeechThreshold = 8;
     public const string DefaultTimeZone = "Asia/Ho_Chi_Minh";
 
     public Guid UserId { get; set; }
     public int NewCardsPerDay { get; set; } = DefaultNewCardsPerDay;
     public int MaxReviewsPerDay { get; set; } = DefaultMaxReviewsPerDay;
     public string TimeZone { get; set; } = DefaultTimeZone;
+    /// <summary>Số lần quên (Lapses) để một câu thành leech</summary>
+    public int LeechThreshold { get; set; } = DefaultLeechThreshold;
+    public LeechAction LeechAction { get; set; } = LeechAction.TagOnly;
 }
 
 /// <summary>Hạn mức ôn tập riêng của một người cho một thư mục hoặc một bộ câu hỏi (đúng một trong FolderId/QuestionSetId). Giá trị null = dùng hạn mức chung trong UserReviewSetting.</summary>

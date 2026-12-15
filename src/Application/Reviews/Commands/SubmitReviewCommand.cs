@@ -3,6 +3,7 @@ using CleanArchitectureBase.Application.Common.Exceptions;
 using CleanArchitectureBase.Application.Common.Interfaces;
 using CleanArchitectureBase.Application.Common.Security;
 using CleanArchitectureBase.Application.Plans.Service;
+using CleanArchitectureBase.Application.Reviews.Flags;
 using CleanArchitectureBase.Application.Reviews.Fsrs;
 using CleanArchitectureBase.Application.Reviews.Queries;
 using CleanArchitectureBase.Application.Reviews.Services;
@@ -19,6 +20,10 @@ public class ReviewCardStateDto
     public DateTimeOffset Due { get; set; }
     /// <summary>Khoảng cho lần chấm tiếp theo (tính tại Due): dùng khi câu quay lại trong phiên</summary>
     public ReviewPreviewDto Preview { get; set; } = null!;
+    /// <summary>Số lần quên (Lapses) khi lần chấm này là một lần báo leech; ngược lại null</summary>
+    public int? LeechAlert { get; set; }
+    /// <summary>True khi lần chấm này vừa tự tạm ngưng thẻ (leech với hành động Suspend)</summary>
+    public bool Suspended { get; set; }
 }
 
 /// <summary>Chấm một câu ôn tập. Gửi lại cùng ClientReviewId không chấm lần hai.</summary>
@@ -99,6 +104,7 @@ public class SubmitReviewCommandHandler : IRequestHandler<SubmitReviewCommand, R
             .FirstOrDefaultAsync(r => r.UserId == userId && r.QuestionId == request.QuestionId, cancellationToken);
         FsrsCard before = row == null ? FsrsCard.New(now) : FsrsCardMapper.FromRow(row);
         FsrsCard after = _scheduler.Review(before, rating, now);
+        bool lapsed = false;
 
         if (row == null)
         {
@@ -108,6 +114,7 @@ public class SubmitReviewCommandHandler : IRequestHandler<SubmitReviewCommand, R
         else if (row.State == ReviewState.Review && rating == FsrsRating.Again)
         {
             row.Lapses++;
+            lapsed = true;
         }
 
         ReviewState stateBefore = row.Reps == 0 ? ReviewState.New : row.State;
@@ -145,7 +152,40 @@ public class SubmitReviewCommandHandler : IRequestHandler<SubmitReviewCommand, R
             return await CurrentStateAsync(userId, request.QuestionId, cancellationToken);
         }
 
-        return ToDto(row);
+        ReviewCardStateDto result = ToDto(row);
+        if (lapsed)
+        {
+            await ApplyLeechAsync(userId, row, now, result, cancellationToken);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Chạy SAU khi lượt chấm đã lưu: cờ nằm ở bảng riêng, nên đụng độ trùng khoá với PUT Flags không bị hiểu nhầm là chấm trùng.
+    /// </summary>
+    private async Task ApplyLeechAsync(Guid userId, UserQuestionReview row, DateTimeOffset now, ReviewCardStateDto result,
+        CancellationToken ct)
+    {
+        UserReviewSetting setting = await _context.UserReviewSettings.AsNoTracking()
+                                        .FirstOrDefaultAsync(s => s.UserId == userId, ct)
+                                    ?? new UserReviewSetting { UserId = userId };
+        if (!LeechRule.IsAlert(row.Lapses, setting.LeechThreshold))
+        {
+            return;
+        }
+
+        bool suspend = setting.LeechAction == LeechAction.Suspend;
+        await QuestionFlagWriter.ApplyAsync(_context, userId, new[] { row.QuestionId }, flag =>
+        {
+            flag.IsLeech = true;
+            if (suspend)
+            {
+                flag.SuspendedAt ??= now;
+            }
+        }, now, ct);
+        result.LeechAlert = row.Lapses;
+        result.Suspended = suspend;
     }
 
     private async Task<ReviewCardStateDto> CurrentStateAsync(Guid userId, Guid questionId, CancellationToken ct)
