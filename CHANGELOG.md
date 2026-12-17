@@ -6,7 +6,7 @@
 
 ### Added — Danh sách người học của bộ câu hỏi
 - `GET /api/QuestionSet/{questionSetId}/Learners` → `{ totalQuestions, learners: [{ displayName, isMe, learnCorrect, reviewStarted, reviewDue, lastActivity }] }`. Chỉ chủ bộ hoặc người được chia sẻ quyền sửa: thiếu quyền trả `USER_NOT_HAVE_PERMISSION`, bộ không có/đã xoá trả `QUESTION_SET_NOT_FOUND`.
-- Chỉ tính các câu chưa xoá của bộ (`totalQuestions` = số câu đó). Người học = người dùng chưa xoá có ít nhất một dòng lịch sử Học hoặc một thẻ Ôn tập trên các câu đó, gồm cả người gọi (`isMe`). `learnCorrect` = số câu Học trả lời đúng; `reviewStarted` = số thẻ Ôn tập; `reviewDue` = số thẻ có `Due <= bây giờ` mà chính người đó không tạm ngưng và không đang hoãn (`BuriedUntil` chưa tới), khớp bộ đếm Ôn tập của họ; `lastActivity` = lần Học (`LastModified`/`Created`) hoặc ôn (`LastReview`) gần nhất. Sắp theo `lastActivity` giảm dần.
+- Chỉ tính các câu chưa xoá của bộ (`totalQuestions` = số câu đó). Người học = người dùng chưa xoá, chưa bị khoá có ít nhất một dòng lịch sử Học hoặc một thẻ Ôn tập trên các câu đó, gồm cả người gọi (`isMe`). `learnCorrect` = số câu Học trả lời đúng; `reviewStarted` = số thẻ Ôn tập; `reviewDue` = số thẻ có `Due <= bây giờ` mà chính người đó không tạm ngưng và không đang hoãn (`BuriedUntil` chưa tới), khớp bộ đếm Ôn tập của họ; `lastActivity` = lần Học (`LastModified`/`Created`) hoặc ôn (`LastReview`) gần nhất. Sắp theo `lastActivity` giảm dần.
 - Không trả email hay UserId: `displayName` là `FullName` bỏ phần từ "@" đầu tiên trở đi và cắt khoảng trắng (không có tên thì chuỗi rỗng).
 
 ### Added — Leech khi chấm và cài đặt leech

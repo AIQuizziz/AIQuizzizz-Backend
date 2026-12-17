@@ -26,14 +26,14 @@ Cách dựng: một endpoint backend gom số liệu (API cũ chỉ trả tiến
   - `IsMe`: là người gọi.
   - `LearnCorrect`: số câu có history `IsCorrect = true`.
   - `ReviewStarted`: số dòng `UserQuestionReviews`.
-  - `ReviewDue`: số dòng review có `Due <= now` (đồng hồ `TimeProvider` của app) và câu không bị tạm hoãn (`UserQuestionFlag.SuspendedAt` null) của chính người đó.
+  - `ReviewDue`: số dòng review có `Due <= now` (đồng hồ `TimeProvider` của app) mà chính người đó không tạm ngưng (`SuspendedAt`) và không đang hoãn (`BuriedUntil > now`), khớp bộ đếm Ôn tập của họ (quyết định khi làm).
   - `LastActivity`: max(`LastModified` hoặc `Created` của history, `LastReview` của review).
 - Không trả email, không trả UserId.
 - Sắp theo `LastActivity` giảm dần.
 
 ## Frontend
 - `detail.vue` bộ câu hỏi: bọc phần danh sách câu hỏi hiện có bằng `a-tabs`: tab "Câu hỏi" (nội dung cũ, không đổi), tab "Người học (N)" chỉ khi `permission.canEdit`. Tải dữ liệu lần đầu khi mở tab.
-- Desktop: bảng 4 cột — Người học (tên, "(bạn)" nếu IsMe) | Học (thanh tiến độ + `x/y`) | Ôn tập (`x/y thẻ · n đến hạn`) | Hoạt động (thời gian tương đối). Điện thoại (<768px): mỗi người một thẻ xếp dọc.
+- Desktop: bảng 4 cột — Người học (tên, "(bạn)" nếu IsMe) | Học (thanh tiến độ + `x/y`) | Ôn tập (`x/y thẻ · n đến hạn`) | Hoạt động (ngày giờ `DD/MM/YYYY HH:mm`; quyết định khi làm: dự án chưa nạp plugin relativeTime của dayjs). Điện thoại (<768px): mỗi người một thẻ xếp dọc.
 - Trạng thái trống "Chưa có ai học bộ này"; trạng thái đang tải; lỗi do interceptor.
 - Chuỗi mới có ở cả `en.json` và `vn.json`; màu chỉ qua biến CSS.
 
@@ -43,4 +43,4 @@ Cách dựng: một endpoint backend gom số liệu (API cũ chỉ trả tiến
 - Chụp màn hình desktop + điện thoại, sáng + tối.
 
 ## Để người làm tự quyết
-Tên lớp/khóa i18n, cách viết truy vấn EF (miễn đúng số liệu, không N+1 theo người), định dạng thời gian tương đối theo tiện ích có sẵn trong frontend.
+Tên lớp/khóa i18n, cách viết truy vấn EF (miễn đúng số liệu, không N+1 theo người).
