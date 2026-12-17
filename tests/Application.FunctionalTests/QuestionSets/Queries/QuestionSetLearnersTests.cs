@@ -17,8 +17,12 @@ public class QuestionSetLearnersTests : BaseTestFixture
     private const string Password = "Testing1234!";
     private const string OwnerEmail = "owner@local";
     private const string LearnerEmail = "b.learner@example.com";
+    private const string OwnerName = "Chủ bộ";
 
     private static Task<Guid> RunAsOwnerAsync() => RunAsUserAsync(OwnerEmail, Password, []);
+
+    /// <summary>Tạo chủ bộ với FullName cố định (không dựa vào tên mặc định của harness)</summary>
+    private static Task<Guid> CreateOwnerAsync() => CreateUserAsync(OwnerEmail, OwnerName);
 
     /// <summary>Tạo (hoặc lấy) user theo email, đặt FullName, rồi trả Id. Người dùng hiện tại đổi thành user này.</summary>
     private static async Task<Guid> CreateUserAsync(string email, string? fullName)
@@ -48,7 +52,7 @@ public class QuestionSetLearnersTests : BaseTestFixture
     [Test]
     public async Task Owner_SeesLearnersWithCounts()
     {
-        Guid ownerId = await RunAsOwnerAsync();
+        Guid ownerId = await CreateOwnerAsync();
         QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 4);
         List<Question> q = await QuestionsOf(set);
         Guid learnerId = await CreateUserAsync(LearnerEmail, LearnerEmail);
@@ -76,7 +80,7 @@ public class QuestionSetLearnersTests : BaseTestFixture
         learner.LastActivity.Should().Be(Now.AddHours(-2));
 
         QuestionSetLearnerDto me = result.Learners.Single(x => x.IsMe);
-        me.DisplayName.Should().Be("Random");
+        me.DisplayName.Should().Be(OwnerName);
         me.LearnCorrect.Should().Be(0);
         me.ReviewStarted.Should().Be(1);
         me.ReviewDue.Should().Be(1);
@@ -89,7 +93,7 @@ public class QuestionSetLearnersTests : BaseTestFixture
     [Test]
     public async Task Response_HasNoEmailOrUserId()
     {
-        Guid ownerId = await RunAsOwnerAsync();
+        Guid ownerId = await CreateOwnerAsync();
         QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 2);
         List<Question> q = await QuestionsOf(set);
         Guid learnerId = await CreateUserAsync(LearnerEmail, LearnerEmail);
@@ -112,7 +116,7 @@ public class QuestionSetLearnersTests : BaseTestFixture
     [Test]
     public async Task SameUser_HistoryAndReview_OneRowNoDoubleCount()
     {
-        Guid ownerId = await RunAsOwnerAsync();
+        Guid ownerId = await CreateOwnerAsync();
         QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 3);
         List<Question> q = await QuestionsOf(set);
         Guid learnerId = await CreateUserAsync(LearnerEmail, "Bình");
@@ -138,7 +142,7 @@ public class QuestionSetLearnersTests : BaseTestFixture
     [Test]
     public async Task DeletedQuestion_NotCounted()
     {
-        Guid ownerId = await RunAsOwnerAsync();
+        Guid ownerId = await CreateOwnerAsync();
         QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 3);
         List<Question> q = await QuestionsOf(set);
         Question deleted = q[2];
@@ -171,7 +175,7 @@ public class QuestionSetLearnersTests : BaseTestFixture
     [Test]
     public async Task Suspended_OnlyAffectsOwner()
     {
-        Guid ownerId = await RunAsOwnerAsync();
+        Guid ownerId = await CreateOwnerAsync();
         QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 2);
         List<Question> q = await QuestionsOf(set);
         Guid learnerId = await CreateUserAsync(LearnerEmail, "Bình");
@@ -200,9 +204,64 @@ public class QuestionSetLearnersTests : BaseTestFixture
     }
 
     [Test]
+    public async Task Buried_OnlyAffectsOwner()
+    {
+        Guid ownerId = await CreateOwnerAsync();
+        QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 3);
+        List<Question> q = await QuestionsOf(set);
+        Guid learnerId = await CreateUserAsync(LearnerEmail, "Bình");
+
+        foreach (Guid userId in new[] { ownerId, learnerId })
+        {
+            foreach (Question question in q)
+            {
+                await ReviewTestData.AddReviewAsync(userId, question.Id, ReviewState.Review, Now.AddDays(-1));
+            }
+        }
+
+        // B đang hoãn q0; hoãn q1 đã hết hạn nên q1 vẫn đến hạn
+        await AddAsync(new UserQuestionFlag { UserId = learnerId, QuestionId = q[0].Id, BuriedUntil = Now.AddHours(1) });
+        await AddAsync(new UserQuestionFlag { UserId = learnerId, QuestionId = q[1].Id, BuriedUntil = Now.AddHours(-1) });
+
+        SetUtcNow(Now);
+        await RunAsOwnerAsync();
+        QuestionSetLearnersDto result = await GetLearners(set.Id);
+
+        QuestionSetLearnerDto learner = result.Learners.Single(x => !x.IsMe);
+        learner.ReviewStarted.Should().Be(3);
+        learner.ReviewDue.Should().Be(2);
+
+        QuestionSetLearnerDto me = result.Learners.Single(x => x.IsMe);
+        me.ReviewStarted.Should().Be(3);
+        me.ReviewDue.Should().Be(3);
+    }
+
+    [Test]
+    public async Task LastActivity_ReviewNewerThanHistory_UsesLastReview()
+    {
+        Guid ownerId = await CreateOwnerAsync();
+        QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 2);
+        List<Question> q = await QuestionsOf(set);
+        Guid learnerId = await CreateUserAsync(LearnerEmail, "Bình");
+
+        SetUtcNow(Now.AddDays(-3));
+        await AddHistoryAsync(learnerId, q[0].Id, true);
+        SetUtcNow(Now.AddDays(-2));
+        await AddHistoryAsync(learnerId, q[1].Id, false);
+        await ReviewTestData.AddReviewAsync(learnerId, q[0].Id, ReviewState.Review, Now.AddDays(1), Now.AddHours(-1));
+
+        SetUtcNow(Now);
+        await RunAsOwnerAsync();
+        QuestionSetLearnersDto result = await GetLearners(set.Id);
+
+        result.Learners.Should().ContainSingle();
+        result.Learners[0].LastActivity.Should().Be(Now.AddHours(-1));
+    }
+
+    [Test]
     public async Task NoActivity_NotListed()
     {
-        Guid ownerId = await RunAsOwnerAsync();
+        Guid ownerId = await CreateOwnerAsync();
         QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 2);
         List<Question> q = await QuestionsOf(set);
 
@@ -225,7 +284,7 @@ public class QuestionSetLearnersTests : BaseTestFixture
     [Test]
     public async Task DeletedUser_NotListed()
     {
-        Guid ownerId = await RunAsOwnerAsync();
+        Guid ownerId = await CreateOwnerAsync();
         QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 2);
         List<Question> q = await QuestionsOf(set);
 
@@ -247,7 +306,7 @@ public class QuestionSetLearnersTests : BaseTestFixture
     [Test]
     public async Task NonEditor_Throws()
     {
-        Guid ownerId = await RunAsOwnerAsync();
+        Guid ownerId = await CreateOwnerAsync();
         QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 1, QuestionSetVisibilityMode.Public);
 
         Guid viewerId = await CreateUserAsync("viewer@example.com", "Viewer");
@@ -262,7 +321,7 @@ public class QuestionSetLearnersTests : BaseTestFixture
     [Test]
     public async Task MissingSet_ThrowsNotFound()
     {
-        Guid ownerId = await RunAsOwnerAsync();
+        Guid ownerId = await CreateOwnerAsync();
         QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 1);
         set.IsDeleted = true;
         await UpdateAsync(set);
@@ -281,7 +340,7 @@ public class QuestionSetLearnersTests : BaseTestFixture
     [Test]
     public async Task Editor_CanView()
     {
-        Guid ownerId = await RunAsOwnerAsync();
+        Guid ownerId = await CreateOwnerAsync();
         QuestionSet set = await ReviewTestData.CreateSetAsync(ownerId, 2);
         List<Question> q = await QuestionsOf(set);
         await AddHistoryAsync(ownerId, q[0].Id, true);
@@ -296,7 +355,7 @@ public class QuestionSetLearnersTests : BaseTestFixture
         result.TotalQuestions.Should().Be(2);
         result.Learners.Should().HaveCount(2);
         result.Learners.Single(x => x.IsMe).DisplayName.Should().Be("Editor");
-        result.Learners.Single(x => !x.IsMe).DisplayName.Should().Be("Random");
+        result.Learners.Single(x => !x.IsMe).DisplayName.Should().Be(OwnerName);
     }
 
     [Test]

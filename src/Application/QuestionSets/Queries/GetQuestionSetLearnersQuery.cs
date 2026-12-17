@@ -33,7 +33,7 @@ public class QuestionSetLearnerDto
     public int LearnCorrect { get; set; }
     /// <summary>Số thẻ Ôn tập đã có lịch</summary>
     public int ReviewStarted { get; set; }
-    /// <summary>Số thẻ đến hạn (Due &lt;= bây giờ) và không bị chính người đó tạm ngưng</summary>
+    /// <summary>Số thẻ đến hạn (Due &lt;= bây giờ) mà chính người đó không tạm ngưng và không đang hoãn</summary>
     public int ReviewDue { get; set; }
     /// <summary>Lần gần nhất học (Created/LastModified của lịch sử) hoặc ôn (LastReview)</summary>
     public DateTimeOffset LastActivity { get; set; }
@@ -111,7 +111,8 @@ public class GetQuestionSetLearnersQueryHandler : IRequestHandler<GetQuestionSet
             })
             .ToListAsync(cancellationToken);
 
-        // Cờ có khoá (UserId, QuestionId) nên left join không nhân dòng review
+        // Cờ có khoá (UserId, QuestionId) nên left join không nhân dòng review. Thẻ tạm ngưng hoặc đang hoãn
+        // (BuriedUntil > now) của chính người đó không tính đến hạn, khớp bộ đếm Ôn tập của họ
         List<ReviewAggregate> reviews = await (
                 from r in _context.UserQuestionReviews
                 where questionIds.Contains(r.QuestionId)
@@ -122,7 +123,8 @@ public class GetQuestionSetLearnersQueryHandler : IRequestHandler<GetQuestionSet
                 {
                     r.UserId,
                     r.LastReview,
-                    IsDue = r.Due <= now && (f == null || f.SuspendedAt == null)
+                    IsDue = r.Due <= now
+                        && (f == null || (f.SuspendedAt == null && (f.BuriedUntil == null || f.BuriedUntil <= now)))
                 })
             .GroupBy(x => x.UserId)
             .Select(g => new ReviewAggregate
@@ -154,12 +156,6 @@ public class GetQuestionSetLearnersQueryHandler : IRequestHandler<GetQuestionSet
             historyByUser.TryGetValue(learnerId, out HistoryAggregate? history);
             reviewByUser.TryGetValue(learnerId, out ReviewAggregate? review);
 
-            DateTimeOffset lastActivity = history == null
-                ? review!.LastActivity
-                : review == null || history.LastActivity >= review.LastActivity
-                    ? history.LastActivity
-                    : review.LastActivity;
-
             learners.Add(new QuestionSetLearnerDto
             {
                 DisplayName = QuestionSetLearnerNames.MaskDisplayName(fullName),
@@ -167,7 +163,7 @@ public class GetQuestionSetLearnersQueryHandler : IRequestHandler<GetQuestionSet
                 LearnCorrect = history?.LearnCorrect ?? 0,
                 ReviewStarted = review?.ReviewStarted ?? 0,
                 ReviewDue = review?.ReviewDue ?? 0,
-                LastActivity = lastActivity
+                LastActivity = Latest(history?.LastActivity, review?.LastActivity)
             });
         }
 
@@ -179,6 +175,22 @@ public class GetQuestionSetLearnersQueryHandler : IRequestHandler<GetQuestionSet
                 .ThenBy(x => x.DisplayName, StringComparer.Ordinal)
                 .ToList()
         };
+    }
+
+    /// <summary>Mốc muộn hơn trong hai mốc; người học luôn có ít nhất một trong hai</summary>
+    private static DateTimeOffset Latest(DateTimeOffset? learnedAt, DateTimeOffset? reviewedAt)
+    {
+        if (learnedAt == null)
+        {
+            return reviewedAt.GetValueOrDefault();
+        }
+
+        if (reviewedAt == null)
+        {
+            return learnedAt.Value;
+        }
+
+        return learnedAt.Value >= reviewedAt.Value ? learnedAt.Value : reviewedAt.Value;
     }
 
     private class HistoryAggregate
