@@ -4,6 +4,11 @@
 
 ## [Unreleased] — 2026-10-19
 
+### Added — Danh sách người học của bộ câu hỏi
+- `GET /api/QuestionSet/{questionSetId}/Learners` → `{ totalQuestions, learners: [{ displayName, isMe, learnCorrect, reviewStarted, reviewDue, lastActivity }] }`. Chỉ chủ bộ hoặc người được chia sẻ quyền sửa: thiếu quyền trả `USER_NOT_HAVE_PERMISSION`, bộ không có/đã xoá trả `QUESTION_SET_NOT_FOUND`.
+- Chỉ tính các câu chưa xoá của bộ (`totalQuestions` = số câu đó). Người học = người dùng chưa xoá có ít nhất một dòng lịch sử Học hoặc một thẻ Ôn tập trên các câu đó, gồm cả người gọi (`isMe`). `learnCorrect` = số câu Học trả lời đúng; `reviewStarted` = số thẻ Ôn tập; `reviewDue` = số thẻ có `Due <= bây giờ` mà chính người đó không tạm ngưng; `lastActivity` = lần Học (`LastModified`/`Created`) hoặc ôn (`LastReview`) gần nhất. Sắp theo `lastActivity` giảm dần.
+- Không trả email hay UserId: `displayName` là `FullName` bỏ phần từ "@" đầu tiên trở đi và cắt khoảng trắng (không có tên thì chuỗi rỗng).
+
 ### Added — Leech khi chấm và cài đặt leech
 - `POST /api/Review/Answer` trả thêm `leechAlert` (số lần quên khi lần chấm này là một lần báo leech, ngược lại null) và `suspended` (true khi lần chấm vừa tự tạm ngưng thẻ). Chỉ tính khi thẻ ở Review và bấm Again: với ngưỡng T và bước `max(1, T/2)`, báo khi `Lapses >= T` và `(Lapses - T)` chia hết cho bước (T = 8: lần 8, 12, 16...). Thẻ được đặt `IsLeech`, và tạm ngưng nếu hành động là `Suspend`. Cờ ghi SAU khi lượt chấm đã lưu; gửi lại cùng `ClientReviewId` không báo lại.
 - `GET/PUT /api/Review/Settings` thêm `leechThreshold` (1..99, mặc định 8) và `leechAction` (`"TagOnly"` | `"Suspend"`, không phân biệt hoa thường khi gửi, mặc định `TagOnly`). Hai trường này không bắt buộc trong PUT: thiếu thì giữ giá trị cũ. Giá trị sai trả `COMMON_INVALID_MODEL`.

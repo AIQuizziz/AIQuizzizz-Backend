@@ -41,6 +41,7 @@ public class QuestionSetEndpoints : EndpointGroupBase
         group.MapPost(UpdateQuestionSetHistory, "{questionSetId}/LearnHistory");
         group.MapDelete(ResetQuestionSetHistory, "{questionSetId}/LearnHistory");
         group.MapGet(GetPermissions, "{questionSetId}/Permissions");
+        group.MapGet(GetLearners, "{questionSetId}/Learners");
         group.MapGet(GetQuestionsForEdit, "{questionSetId}/QuestionsForEdit");
         group.MapGet(GetQuestionsForCopy, "{questionSetId}/QuestionsForCopy");
         group.MapPatch(UpdateQuestionSetSharing, "{questionSetId}/Sharing");
@@ -90,6 +91,22 @@ public class QuestionSetEndpoints : EndpointGroupBase
             QuestionSetId = questionSetId
         };
         var result = await sender.Send(query);
+        return result.ToOk();
+    }
+
+    /// <summary>
+    /// Owner or editor - Learners of the question set with Learn/Review progress (no email, no user id)
+    /// </summary>
+    /// <param name="questionSetId"></param>
+    /// <param name="sender"></param>
+    /// <returns></returns>
+    public async Task<Ok<ApiResponse<QuestionSetLearnersDto>>> GetLearners([FromRoute] Guid questionSetId, ISender sender)
+    {
+        GetQuestionSetLearnersQuery query = new GetQuestionSetLearnersQuery
+        {
+            QuestionSetId = questionSetId
+        };
+        QuestionSetLearnersDto result = await sender.Send(query);
         return result.ToOk();
     }
 
